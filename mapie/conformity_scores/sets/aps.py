@@ -405,7 +405,11 @@ class APSConformityScore(NaiveConformityScore):
                 y_pred_proba - y_pred_proba_last, -EPSILON
             )
         else:
-            y_pred_included = np.less_equal(y_pred_proba - y_pred_proba_last, EPSILON)
+            # The last included label is the boundary itself, so it must not
+            # be counted among the labels excluded by this threshold.
+            y_pred_included = np.less(
+                y_pred_proba - y_pred_proba_last, -EPSILON
+            )
         # remove last label randomly
         if include_last_label == "randomized":
             y_pred_included = self._add_random_tie_breaking(
