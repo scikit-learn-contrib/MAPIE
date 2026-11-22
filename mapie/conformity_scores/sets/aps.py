@@ -151,6 +151,7 @@ class APSConformityScore(NaiveConformityScore):
         conformity_scores, self.cutoff = self.get_true_label_cumsum_proba(
             y, y_pred, classes
         )
+        self.non_randomized_conformity_scores_ = conformity_scores.copy()
         y_proba_true = np.take_along_axis(y_pred, y_enc.reshape(-1, 1), axis=1)
         random_state = check_random_state(self.random_state)
         u = random_state.uniform(size=len(y_pred)).reshape(-1, 1)
@@ -381,7 +382,12 @@ class APSConformityScore(NaiveConformityScore):
         if cv == "prefit" or agg_scores in ["mean"]:
             thresholds = self.quantiles_
         else:
-            thresholds = conformity_scores.ravel()
+            if include_last_label is False and hasattr(
+                self, "non_randomized_conformity_scores_"
+            ):
+                thresholds = self.non_randomized_conformity_scores_.ravel()
+            else:
+                thresholds = conformity_scores.ravel()
 
         # sort labels by decreasing probability
         y_pred_proba_cumsum, y_pred_index_last, y_pred_proba_last = (
@@ -399,7 +405,11 @@ class APSConformityScore(NaiveConformityScore):
                 y_pred_proba - y_pred_proba_last, -EPSILON
             )
         else:
-            y_pred_included = np.less_equal(y_pred_proba - y_pred_proba_last, EPSILON)
+            # The last included label is the boundary itself, so it must not
+            # be counted among the labels excluded by this threshold.
+            y_pred_included = np.less(
+                y_pred_proba - y_pred_proba_last, -EPSILON
+            )
         # remove last label randomly
         if include_last_label == "randomized":
             y_pred_included = self._add_random_tie_breaking(
