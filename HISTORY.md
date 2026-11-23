@@ -3,6 +3,8 @@
 
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
+- Stop Venn-Abers calibration from emitting ``RuntimeWarning``\ s for the
+  expected zero denominators and all-NaN reductions. (issue #1030)
 - Add a v0.x migration pointer to the quick start and fix the README link to
   the v1 release notes. (issue #915)
 - Add educational MAPIE notebooks covering regression and conformal prediction
