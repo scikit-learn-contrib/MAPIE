@@ -1,6 +1,8 @@
 # History
 ## 1.x.x (2026-xx-xx)
 
+- Fix `expected_calibration_error` to accept array-like probability scores and
+  class labels, including Python lists and tuples.
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
 - Add a v0.x migration pointer to the quick start and fix the README link to
