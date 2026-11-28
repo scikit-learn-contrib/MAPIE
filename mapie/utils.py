@@ -4,6 +4,7 @@ import warnings
 from collections.abc import Iterable as IterableType
 from decimal import Decimal
 from math import isclose
+from numbers import Integral
 from typing import Any, Iterable, List, Optional, Tuple, Union, cast
 
 import numpy as np
@@ -354,6 +355,8 @@ def _check_cv(
     if random_state is None:
         random_seeds = cast(list, np.random.get_state())[1]
         random_state = np.random.choice(random_seeds)
+    elif isinstance(random_state, np.random.RandomState):
+        random_state = random_state.randint(np.iinfo(np.int32).max)
     if cv is None:
         return KFold(n_splits=5, shuffle=True, random_state=random_state)
     elif isinstance(cv, int):
@@ -367,9 +370,19 @@ def _check_cv(
                 "Allowed integer values are -1 or int >= 2, "
                 "or a suitable BaseCrossValidator object"
             )
-    elif isinstance(cv, BaseCrossValidator):
-        return cv
-    elif isinstance(cv, BaseShuffleSplit):
+    elif isinstance(cv, (BaseCrossValidator, BaseShuffleSplit)):
+        # `cv.split` is called at fit and again at conformalization time, so a
+        # splitter without an integer seed would give different splits each time.
+        if getattr(cv, "shuffle", True) and not isinstance(
+            getattr(cv, "random_state", 0), Integral
+        ):
+            cv = copy.deepcopy(cv)
+            if isinstance(cv.random_state, np.random.RandomState):  # type: ignore
+                cv.random_state = cv.random_state.randint(  # type: ignore
+                    np.iinfo(np.int32).max
+                )
+            else:
+                cv.random_state = random_state  # type: ignore
         return cv
     elif cv == "prefit":
         return cv

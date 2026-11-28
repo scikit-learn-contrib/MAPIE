@@ -25,6 +25,7 @@ from sklearn.model_selection import (
     ShuffleSplit,
     train_test_split,
 )
+from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder
 from typing_extensions import TypedDict
@@ -1711,3 +1712,26 @@ def test_std_conformity_score_signed_scores_raises_without_std() -> None:
 
     with pytest.raises(ValueError, match="y_std is required for StdConformityScore."):
         score.get_signed_conformity_scores(y, y_pred, y_std=None)
+
+
+@pytest.mark.parametrize(
+    "mapie_regressor",
+    [
+        CrossConformalRegressor(
+            KNeighborsRegressor(n_neighbors=1), cv=KFold(n_splits=5, shuffle=True)
+        ),
+        JackknifeAfterBootstrapRegressor(
+            KNeighborsRegressor(n_neighbors=1), resampling=10
+        ),
+    ],
+)
+def test_out_of_fold_conformity_scores_without_random_state(
+    mapie_regressor: Union[CrossConformalRegressor, JackknifeAfterBootstrapRegressor],
+) -> None:
+    """
+    Test that conformity scores are out-of-fold when no seed is given. A 1-NN
+    model has a zero residual on its own training points.
+    """
+    X, y = make_regression(n_samples=50, n_features=2, noise=1.0, random_state=1)
+    scores = mapie_regressor.fit_conformalize(X, y).conformity_scores
+    assert np.all(scores[~np.isnan(scores)] > 0)

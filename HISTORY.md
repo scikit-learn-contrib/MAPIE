@@ -1,6 +1,9 @@
 # History
 ## 1.x.x (2026-xx-xx)
 
+- Fix cross-conformal and jackknife+-after-bootstrap methods computing in-sample
+  conformity scores when the splitter has no integer seed (e.g.
+  `KFold(shuffle=True)`, or the default `JackknifeAfterBootstrapRegressor`).
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
 - Add a v0.x migration pointer to the quick start and fix the README link to
