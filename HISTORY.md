@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Reject invalid class indices in classification coverage metrics so negative
+  labels cannot select the wrong prediction-set column.
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
 - Update CI : sonarqube is only run when merging to master
