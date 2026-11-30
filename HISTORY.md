@@ -1,29 +1,46 @@
 # History
-## 1.x.x (2026-xx-xx)
+
+## 1.x.x (2027-xx-xx)
 
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
-- Add a v0.x migration pointer to the quick start and fix the README link to
-  the v1 release notes. (issue #915)
-- Add educational MAPIE notebooks covering regression and conformal prediction
-  for language models. Shown in the documentation homepage and All Examples.
+- Update CI : sonarqube is only run when merging to master
+- Add educational notebooks on classification
+- Update project's description in readme
+
+## 1.6.0 (2026-10-19)
+
+### Features
+
+- Add `MultiClassificationLTTController` for risk control with multiclassification problems. 
+
+### Improvements and refactoring
+
+- Fix `AbsoluteQuantileRegressionScore` to raise a `ValueError` when
+  instantiated with `sym=False`. (issue #989)
+
+### Bug fixes
+
 - Fix `_compute_classification_quantile` to select the intended split-conformal
   order statistic. (issue #479)
 - Fix `OnlineMartingaleTest.compute_p_value` to put the smoothing term's `+1`
   inside the tie count rather than outside it. (issue #984)
 - Fix the RCPS Bernstein bound to use each lambda's loss variance.
-- Fix `AbsoluteQuantileRegressionScore` to raise a `ValueError` when
-  instantiated with `sym=False`. (issue #989)
 - Fix `QuantileRegressionScore` reporting twice the effective number of calibration
   samples.
 - Fix `ConformalizedQuantileRegressor` to select the intended split-conformal
   order statistic, using the same finite-sample correction as the other
   regression methods. (issue #991)
 - Fix `CrossConformalizedQuantileRegressor` CV+ algorithm to compute quantiles of pprediction + scores instead of quantiles of aggregated predictions + scores.
-- Add `MultiClassificationLTTController` for risk control with multiclassification problems. 
 
+### Documentation
 
-## 1.5.0 (2026-xx-xx)
+- Add a v0.x migration pointer to the quick start and fix the README link to
+  the v1 release notes. (issue #915)
+- Add educational MAPIE notebooks covering regression and conformal prediction
+  for language models. Shown in the documentation homepage and All Examples.
+
+## 1.5.0 (2026-08-05)
 
 ### Features
 
