@@ -7,6 +7,7 @@ import pytest
 from numpy.typing import NDArray
 from sklearn import __version__ as sklearn_version
 from sklearn.datasets import make_regression
+from sklearn.dummy import DummyRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import KFold, LeaveOneOut, train_test_split
 from sklearn.utils.estimator_checks import check_estimator
@@ -414,6 +415,23 @@ def test_interval_prediction_with_beta_optimize() -> None:
     coverage = regression_coverage_score(y_test, y_pis)[0]
     np.testing.assert_allclose(width_mean, 3.59, rtol=1e-2)
     np.testing.assert_allclose(coverage, 0.916, rtol=1e-2)
+
+
+@pytest.mark.parametrize("target", [-41, 40])
+def test_aci_update_at_interval_endpoint(target: int) -> None:
+    estimator = DummyRegressor(strategy="constant", constant=0).fit([[-1]], [0])
+    regressor = TimeSeriesRegressor(estimator, method="aci", cv="prefit")
+    regressor.fit(np.arange(100)[:, None], np.arange(-50, 50))
+    x = np.array([[100]])
+
+    _, bounds = regressor.predict(x, confidence_level=0.8)
+    np.testing.assert_array_equal(bounds[0, :, 0], [-41, 40])
+    regressor.adapt_conformal_inference(x, [target], gamma=0.1, confidence_level=0.8)
+
+    # Both endpoints are covered: alpha moves from 0.2 to 0.2 + 0.1 * 0.2.
+    assert regressor.current_alpha[0.2] == pytest.approx(0.22)
+    _, bounds = regressor.predict(x, confidence_level=0.8)
+    np.testing.assert_array_equal(bounds[0, :, 0], [-40, 39])
 
 
 def test_aci_method() -> None:
