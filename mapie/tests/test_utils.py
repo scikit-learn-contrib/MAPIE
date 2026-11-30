@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import logging
 import re
 from typing import Any, Optional, Tuple
@@ -22,6 +23,7 @@ from sklearn.pipeline import Pipeline
 from mapie.classification import CrossConformalClassifier
 from mapie.regression import CrossConformalRegressor
 from mapie.regression.quantile_regression import _MapieQuantileRegressor
+from mapie.subsample import Subsample
 from mapie.utils import (
     NotFittedError,
     _cast_point_predictions_to_ndarray,
@@ -1116,7 +1118,17 @@ def test_check_cv_same_split_with_random_state(cv: BaseCrossValidator) -> None:
         np.testing.assert_allclose(train_indices_1[i], train_indices_2[i])
 
 
-@pytest.mark.parametrize("cv", [5, "split"])
+@pytest.mark.parametrize(
+    "cv",
+    [
+        5,
+        "split",
+        KFold(n_splits=5, shuffle=True),
+        ShuffleSplit(n_splits=3),
+        Subsample(n_resamplings=3),
+        KFold(n_splits=5, shuffle=True, random_state=np.random.RandomState(0)),
+    ],
+)
 def test_check_cv_same_split_no_random_state(cv: BaseCrossValidator) -> None:
     """Test that cv generate same split with no random_state."""
     cv = _check_cv(cv, random_state=None)
@@ -1129,6 +1141,36 @@ def test_check_cv_same_split_no_random_state(cv: BaseCrossValidator) -> None:
 
     for i in range(cv.get_n_splits()):
         np.testing.assert_allclose(train_indices_1[i], train_indices_2[i])
+
+
+@pytest.mark.parametrize("cv", [5, KFold(n_splits=5, shuffle=True)])
+def test_check_cv_same_split_random_state_instance(cv: BaseCrossValidator) -> None:
+    """Test that cv generate same split with a RandomState random_state."""
+    cv = _check_cv(cv, random_state=np.random.RandomState(1))
+
+    train_indices_1 = [train_index for train_index, _ in cv.split(X)]
+    train_indices_2 = [train_index for train_index, _ in cv.split(X)]
+
+    for i in range(cv.get_n_splits()):
+        np.testing.assert_allclose(train_indices_1[i], train_indices_2[i])
+
+
+def test_check_cv_splitter_random_state_instance_reproducible() -> None:
+    """
+    Test that a splitter seeded with a RandomState gives the same splits for
+    two copies of it, and that the user's splitter is left unchanged.
+    """
+    splitter = KFold(n_splits=5, shuffle=True, random_state=np.random.RandomState(0))
+    cv_1: BaseCrossValidator = _check_cv(copy.deepcopy(splitter), random_state=None)
+    cv_2: BaseCrossValidator = _check_cv(copy.deepcopy(splitter), random_state=None)
+
+    train_indices_1 = [train_index for train_index, _ in cv_1.split(X)]
+    train_indices_2 = [train_index for train_index, _ in cv_2.split(X)]
+
+    for i in range(cv_1.get_n_splits()):
+        np.testing.assert_allclose(train_indices_1[i], train_indices_2[i])
+    _check_cv(splitter, random_state=None)
+    assert splitter.random_state.randint(1000) == np.random.RandomState(0).randint(1000)
 
 
 @pytest.mark.parametrize(
