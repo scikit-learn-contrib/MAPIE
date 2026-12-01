@@ -151,6 +151,11 @@ class APSConformityScore(NaiveConformityScore):
         conformity_scores, self.cutoff = self.get_true_label_cumsum_proba(
             y, y_pred, classes
         )
+        # Keep the non-randomized scores (plain cumulated probability of the
+        # true label): the deterministic `include_last_label=False` prediction
+        # rule is only marginally valid against a quantile computed from
+        # non-randomized scores, not from the randomized ones below.
+        self.conformity_scores_deterministic_ = np.copy(conformity_scores)
         y_proba_true = np.take_along_axis(y_pred, y_enc.reshape(-1, 1), axis=1)
         random_state = check_random_state(self.random_state)
         u = random_state.uniform(size=len(y_pred)).reshape(-1, 1)
@@ -196,6 +201,16 @@ class APSConformityScore(NaiveConformityScore):
         n = len(conformity_scores)
 
         if cv == "prefit" or agg_scores in ["mean"]:
+            # The `include_last_label=False` prediction rule is deterministic,
+            # so its threshold must come from the non-randomized calibration
+            # scores (the randomized quantile is only valid for the
+            # "randomized" rule; using it with the deterministic rule makes
+            # the realized coverage fall below 1 - alpha).
+            if (
+                kwargs.get("include_last_label", True) is False
+                and hasattr(self, "conformity_scores_deterministic_")
+            ):
+                conformity_scores = self.conformity_scores_deterministic_
             quantiles_ = _compute_classification_quantile(conformity_scores, alpha_np)
         else:
             quantiles_ = (n + 1) * (1 - alpha_np)
