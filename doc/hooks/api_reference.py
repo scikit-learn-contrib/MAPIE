@@ -206,9 +206,9 @@ pip install "mapie[conditional]"
 
 See [Theory](../content/conformal-prediction/conditional-guarantees.md) and the
 runnable
-[regression](../generated/regression/2-advanced-analysis/plot_conditional_conformal_regression_groups.md)
+[regression](../generated/conditional_cp/2-advanced-analysis/plot_conditional_conformal_regression_advanced.md)
 and
-[classification](../generated/classification/2-advanced-analysis/plot_conditional_conformal_classification_groups.md)
+[classification](../generated/conditional_cp/2-advanced-analysis/plot_conditional_conformal_classification_advanced.md)
 examples.
 """,
         ),
