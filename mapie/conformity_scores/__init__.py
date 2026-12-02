@@ -13,6 +13,7 @@ from .sets import (
     LACConformityScore,
     NaiveConformityScore,
     RAPSConformityScore,
+    SAPSConformityScore,
     TopKConformityScore,
 )
 
@@ -29,6 +30,7 @@ __all__ = [
     "LACConformityScore",
     "APSConformityScore",
     "RAPSConformityScore",
+    "SAPSConformityScore",
     "TopKConformityScore",
     "StdConformityScore",
 ]

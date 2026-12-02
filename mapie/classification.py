@@ -75,6 +75,7 @@ class SplitConformalClassifier:
         - "top_k"
         - "aps"
         - "raps"
+        - "saps"
         - Any subclass of BaseClassificationScore
 
         A custom score function inheriting from BaseClassificationScore may also
@@ -255,10 +256,11 @@ class SplitConformalClassifier:
         conformity_score_params : Optional[dict], default=None
             Parameters specific to conformity scores, used at prediction time.
 
-            The only example for now is `include_last_label`, available for `aps`
-            and `raps` conformity scores. For detailed information on
-            `include_last_label`, see the docstring of
-            `APSConformityScore.get_prediction_sets`.
+            The only example for now is `include_last_label`, available for
+            `aps`, `raps`, and `saps` conformity scores. For detailed
+            information on `include_last_label`, see the docstrings of
+            `APSConformityScore.get_prediction_sets` and
+            `SAPSConformityScore.get_prediction_sets`.
 
         Returns
         -------
@@ -353,6 +355,7 @@ class CrossConformalClassifier:
 
         - "lac"
         - "aps"
+        - "saps"
         - Any subclass of BaseClassificationScore
 
         A custom score function inheriting from BaseClassificationScore may also
@@ -532,10 +535,11 @@ class CrossConformalClassifier:
         conformity_score_params : Optional[dict], default=None
             Parameters specific to conformity scores, used at prediction time.
 
-            The only example for now is `include_last_label`, available for `aps`
-            and `raps` conformity scores. For detailed information on
-            `include_last_label`, see the docstring of
-            `APSConformityScore.get_prediction_sets`.
+            The only example for now is `include_last_label`, available for
+            `aps`, `raps`, and `saps` conformity scores. For detailed
+            information on `include_last_label`, see the docstrings of
+            `APSConformityScore.get_prediction_sets` and
+            `SAPSConformityScore.get_prediction_sets`.
 
         agg_scores : str, default="mean"
             How to aggregate conformity scores.

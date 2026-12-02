@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Add `SAPSConformityScore` (`"saps"`) implementing Sorted Adaptive Prediction
+  Sets (Huang et al., ICML 2024) for conformal classification.
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
 - Update CI : sonarqube is only run when merging to master
