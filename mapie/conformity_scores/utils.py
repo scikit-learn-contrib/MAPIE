@@ -18,6 +18,7 @@ from .sets import (
     TopKConformityScore,
     APSConformityScore,
     RAPSConformityScore,
+    SAPSConformityScore,
 )
 
 
@@ -33,6 +34,7 @@ CONFORMITY_SCORES_STRING_MAP = {
         "top_k": TopKConformityScore,
         "aps": APSConformityScore,
         "raps": RAPSConformityScore,
+        "saps": SAPSConformityScore,
     },
 }
 
