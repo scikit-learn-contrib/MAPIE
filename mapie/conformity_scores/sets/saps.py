@@ -39,8 +39,8 @@ class SAPSConformityScore(BaseClassificationScore):
     weight : float, default=0.2
         Positive ranking weight :math:`\\lambda > 10^{-8}` (strictly greater
         than ``EPSILON``) assigned to every rank beyond the top-1 predicted
-        class. Larger values penalize lower-ranked labels more strongly,
-        yielding smaller prediction sets.
+        class. Larger values penalize lower-ranked labels more strongly.
+        Fix the weight independently of the conformalization data.
 
     randomize : bool, default=True
         Whether to apply uniform randomization during calibration score
@@ -48,8 +48,8 @@ class SAPSConformityScore(BaseClassificationScore):
         exchangeability, ``randomize=True`` with
         ``include_last_label="randomized"`` guarantees coverage
         :math:`\\ge 1 - \\alpha` (and tight coverage in
-        :math:`[1 - \\alpha, 1 - \\alpha + 1/(n+1)]` up to numerical tolerance
-        ``EPSILON`` when scores are continuous), and with
+        :math:`[1 - \\alpha, 1 - \\alpha + 1/(n+1)]` when scores have no
+        ties), and with
         ``include_last_label=True`` yields conservative coverage
         :math:`\\ge 1 - \\alpha` without empty sets. Combining
         ``randomize=True`` with ``include_last_label=False`` is rejected
@@ -164,6 +164,7 @@ class SAPSConformityScore(BaseClassificationScore):
         Tuple[NDArray, NDArray, NDArray]
             ``(s_lower, s_upper, step)``, each matching ``y_pred_proba.shape``.
         """
+        y_pred_proba = np.asarray(y_pred_proba, dtype=np.float64)
         order = np.argsort(-y_pred_proba, axis=1, kind="stable")
         ranks = np.argsort(order, axis=1) + 1
         p_max = np.max(y_pred_proba, axis=1, keepdims=True)
@@ -359,8 +360,8 @@ class SAPSConformityScore(BaseClassificationScore):
             - ``"randomized"``: applies uniform randomization as in [1]. When
               paired with ``randomize=True`` in split/prefit under
               exchangeability, guarantees coverage :math:`\\ge 1 - \\alpha` (and
-              tight coverage in :math:`[1 - \\alpha, 1 - \\alpha + 1/(n+1)]` up
-              to numerical tolerance ``EPSILON`` when scores are continuous);
+              tight coverage in :math:`[1 - \\alpha, 1 - \\alpha + 1/(n+1)]`
+              when scores have no ties);
               with ``randomize=False``, coverage is conservative
               (:math:`\\ge 1 - \\alpha`).
 
@@ -383,17 +384,11 @@ class SAPSConformityScore(BaseClassificationScore):
             s_test = self._compute_test_scores(
                 y_pred_proba[:, :, 0], include_last_label
             )
-            prediction_sets = np.less_equal(
-                s_test[:, :, np.newaxis] - self.quantiles_[np.newaxis, np.newaxis, :],
-                EPSILON,
-            )
+            prediction_sets = s_test[:, :, np.newaxis] <= self.quantiles_
         else:
             s_test = self._compute_test_scores(y_pred_proba, include_last_label)
             n_strictly_greater = np.sum(
-                np.greater(
-                    s_test - conformity_scores.ravel()[np.newaxis, np.newaxis, :],
-                    EPSILON,
-                ),
+                s_test > conformity_scores.ravel()[np.newaxis, np.newaxis, :],
                 axis=2,
             )
             prediction_sets = (

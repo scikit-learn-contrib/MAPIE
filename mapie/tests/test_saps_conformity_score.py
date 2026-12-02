@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 from sklearn.datasets import make_classification
+from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
 
 from mapie.classification import CrossConformalClassifier, SplitConformalClassifier
@@ -149,12 +150,12 @@ class TestSAPSConformityScoreMath:
         """Cross-conformal comparison must be exact at integer, non-integer, and
         near-integer (q = k + delta, 0 < delta < EPSILON) quantile ranks."""
         score = SAPSConformityScore(weight=0.2, randomize=False)
-        # 100 calibration scores all equal to 0.5; test prob gives s_upper = 0.6 > 0.5
+        # 100 calibration scores all equal to 0.5; s_upper is just above 0.5
         # for 90 folds and s_upper = 0.4 < 0.5 for 10 folds -> n_strictly_greater = 90
         n_train = 100
         conformity_scores = np.full((n_train, 1), 0.5)
         y_pred_proba = np.zeros((1, 3, n_train))
-        y_pred_proba[0, :, :90] = np.array([[0.6], [0.3], [0.1]])
+        y_pred_proba[0, :, :90] = np.array([[0.5 + 1e-9], [0.3], [0.2 - 1e-9]])
         y_pred_proba[0, :, 90:] = np.array([[0.4], [0.35], [0.25]])
 
         # Exact integer q = 90.0 -> 90 < 90.0 is False (excluded)
@@ -173,6 +174,43 @@ class TestSAPSConformityScoreMath:
 
 
 class TestSAPSWithSplitConformalClassifier:
+    @pytest.mark.parametrize("dtype", [np.uint8, bool])
+    def test_one_hot_probability_dtype(self, dtype, monkeypatch) -> None:
+        y = np.tile([0, 1, 1, 1, 2], 10)
+        X = np.arange(len(y)).reshape(-1, 1)
+        estimator = DummyClassifier(strategy="constant", constant=1).fit(X, y)
+        predict_proba = estimator.predict_proba
+        monkeypatch.setattr(
+            estimator, "predict_proba", lambda X: predict_proba(X).astype(dtype)
+        )
+        clf = SplitConformalClassifier(
+            estimator=estimator,
+            confidence_level=0.5,
+            conformity_score=SAPSConformityScore(randomize=False),
+        ).conformalize(X, y)
+        _, sets = clf.predict_set(
+            X[:1], conformity_score_params={"include_last_label": False}
+        )
+        np.testing.assert_array_equal(sets[0, :, 0], [False, True, False])
+
+    def test_randomized_boundary_with_small_weight(self) -> None:
+        y = np.tile([0, 0, 0, 1, 2], 10)
+        X = np.arange(len(y)).reshape(-1, 1)
+        estimator = DummyClassifier(strategy="constant", constant=0).fit(X, y)
+        clf = SplitConformalClassifier(
+            estimator=estimator,
+            confidence_level=0.5,
+            conformity_score=SAPSConformityScore(weight=1.01e-8, randomize=False),
+            random_state=RANDOM_STATE,
+        ).conformalize(X, y)
+        # The median calibration score is 1. A randomized second-rank score
+        # lies strictly above 1 even though its distance can be below 1e-8.
+        _, sets = clf.predict_set(
+            X, conformity_score_params={"include_last_label": "randomized"}
+        )
+        assert sets[:, 0, 0].all()
+        assert not sets[:, 1:, 0].any()
+
     @pytest.mark.parametrize(
         "conformity_score,include_last_label",
         [
