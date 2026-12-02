@@ -11,7 +11,8 @@ The limit of the absolute residual conformity score is illustrated.
 We use here the OpenML house_prices dataset:
 https://www.openml.org/search?type=data&sort=runs&id=42165&status=active.
 
-The example loads a copy of the data from Kaggle.
+The example loads the original tab-delimited Ames Housing dataset from the
+Journal of Statistics Education (De Cock, 2011).
 
 The data is modelled by a Random Forest model
 `RandomForestRegressor` with a fixed parameter set.
@@ -35,7 +36,6 @@ The empirical coverage is similar between the two conformity scores.
 """
 
 import io
-import zipfile
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -71,14 +71,10 @@ model = RandomForestRegressor(**rf_kwargs)
 # a Gamma distribution.
 # Two sub datasets are extracted: the training and test ones.
 
-dataset_url = (
-    "https://www.kaggle.com"
-    + "/api/v1/datasets/download/shashanknecrothapa/ames-housing-dataset"
-)
-r = requests.get(dataset_url, stream=True)
-with zipfile.ZipFile(io.BytesIO(r.content)) as z:
-    with z.open("AmesHousing.csv") as file:
-        data = pd.read_csv(file)
+dataset_url = "https://jse.amstat.org/v19n3/decock/AmesHousing.txt"
+response = requests.get(dataset_url, timeout=30)
+response.raise_for_status()
+data = pd.read_csv(io.BytesIO(response.content), sep="\t", usecols=[*features, target])
 
 X = data[features]
 y = data[target]

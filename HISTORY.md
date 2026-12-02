@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Fix broken Ames Housing dataset URL in regression quickstart example and
+  outdated conditional conformal example links in generated API reference.
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
 - Update CI : sonarqube is only run when merging to master
