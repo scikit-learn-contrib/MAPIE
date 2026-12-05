@@ -525,7 +525,7 @@ def _spci_data(n: int = 300):
 
 def _spci_regressor(**kwargs) -> TimeSeriesRegressor:
     X, y = _spci_data()
-    params = dict(
+    params: dict[str, Any] = dict(
         method="spci",
         cv=BlockBootstrap(n_resamplings=10, n_blocks=5, random_state=0),
         agg_function="mean",
@@ -543,7 +543,9 @@ def test_spci_predict_shapes_and_order() -> None:
     assert y_pred.shape == (7,)
     assert y_pis.shape == (7, 2, 2)
     assert np.all(y_pis[:, 0, :] <= y_pis[:, 1, :])
-    assert mapie.predict(X[:7], ensemble=True).shape == (7,)
+    y_pred_only = mapie.predict(X[:7], ensemble=True)
+    assert isinstance(y_pred_only, np.ndarray)
+    assert y_pred_only.shape == (7,)
 
 
 def test_spci_forest_is_refitted_only_after_update() -> None:
@@ -557,6 +559,42 @@ def test_spci_forest_is_refitted_only_after_update() -> None:
         mapie.update(X[:2], y[:2])
     mapie.predict(X[:2], confidence_level=0.9)
     assert mapie._spci_cache[1] is not forest
+
+
+def test_spci_refit_every() -> None:
+    X, y = _spci_data()
+    params = {"window_size": 3, "n_estimators": 10, "min_samples_leaf": 5}
+    mapie = _spci_regressor(spci_params={**params, "refit_every": 2})
+    mapie.predict(X[:2], confidence_level=0.9)
+    forest = mapie._spci_cache[1]
+    for i in range(2):
+        with pytest.warns(UserWarning):
+            mapie.update(X[i : i + 1], y[i : i + 1])
+        mapie.predict(X[:2], confidence_level=0.9)
+        if i == 0:
+            # not refitted, but the input window follows the latest residuals
+            assert mapie._spci_cache[1] is forest
+            latest = mapie.conformity_scores_[-3:][::-1]
+            np.testing.assert_array_equal(forest.last_window_, latest)
+        else:
+            assert mapie._spci_cache[1] is not forest
+
+
+@pytest.mark.parametrize("refit_every", [0, 1.5, "2"])
+def test_spci_refit_every_must_be_a_positive_integer(refit_every) -> None:
+    X, _ = _spci_data()
+    mapie = _spci_regressor(spci_params={"refit_every": refit_every})
+    with pytest.raises(ValueError, match="refit_every"):
+        mapie.predict(X[:2], confidence_level=0.9)
+
+
+def test_spci_n_jobs_does_not_change_the_intervals() -> None:
+    X, _ = _spci_data()
+    _, y_pis = _spci_regressor().predict(X[:5], confidence_level=0.9)
+    mapie = _spci_regressor(n_jobs=2)
+    _, y_pis_parallel = mapie.predict(X[:5], confidence_level=0.9)
+    assert mapie._spci_cache[1].forest_.n_jobs == 2
+    np.testing.assert_array_equal(y_pis, y_pis_parallel)
 
 
 def test_spci_ignores_missing_conformity_scores() -> None:

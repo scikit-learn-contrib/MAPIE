@@ -48,7 +48,8 @@ class TimeSeriesRegressor(_MapieRegressor):
     `[Q(beta), Q(1 - alpha + beta)]` with `beta` in `[0, alpha]`. The residuals
     are the ones kept in `conformity_scores_`: call `update` after each new
     observation to slide them, and `predict` gives the intervals for the next
-    step. The forest is refitted only when the residuals have changed.
+    step. The forest is refitted only when the residuals have changed, see
+    `refit_every`.
     It requires the default conformity score and `cv=BlockBootstrap(...)`.
 
     Parameters
@@ -56,7 +57,11 @@ class TimeSeriesRegressor(_MapieRegressor):
     spci_params: Optional[dict]
         Only used with `method="spci"`. Keys among `"window_size"` (number
         of past residuals used as input, default 10), `"n_estimators"`
-        (number of trees, default 50) and `"min_samples_leaf"` (default 20).
+        (number of trees, default 50), `"min_samples_leaf"` (default 20) and
+        `"refit_every"` (the forest is refitted every `refit_every` calls to
+        `update`, default 1; a larger value is faster but the forest is
+        then fitted on older residuals). The forest is fitted with `n_jobs`
+        jobs.
 
         By default `None`.
 
@@ -206,23 +211,41 @@ class TimeSeriesRegressor(_MapieRegressor):
 
     def _get_spci_forest(self) -> _ResidualQuantileForest:
         """
-        Quantile forest fitted on the current conformity scores (missing scores
-        are dropped). It is refitted only if the scores changed since last call.
+        Quantile forest for the current conformity scores (missing scores are
+        dropped). It is refitted every `refit_every` changes of the scores; in
+        between, only its input window follows the latest scores.
         """
         scores = np.asarray(self.conformity_scores_, dtype=float)
         scores = scores[~np.isnan(scores)]
         cache = getattr(self, "_spci_cache", None)
         if cache is not None and np.array_equal(cache[0], scores):
             return cast(_ResidualQuantileForest, cache[1])
-        params = {"window_size": 10, "n_estimators": 50, "min_samples_leaf": 20}
+        params = {
+            "window_size": 10,
+            "n_estimators": 50,
+            "min_samples_leaf": 20,
+            "refit_every": 1,
+        }
         params.update(self.spci_params or {})
-        unknown = set(params) - {"window_size", "n_estimators", "min_samples_leaf"}
+        unknown = set(params) - {
+            "window_size",
+            "n_estimators",
+            "min_samples_leaf",
+            "refit_every",
+        }
         if unknown:
             raise ValueError(f"Unknown spci_params keys: {sorted(unknown)}.")
-        forest = _ResidualQuantileForest(random_state=self.random_state, **params).fit(
-            scores
-        )
-        self._spci_cache = (scores.copy(), forest)
+        refit_every = params.pop("refit_every")
+        if not isinstance(refit_every, int) or refit_every < 1:
+            raise ValueError("spci_params['refit_every'] must be an integer >= 1.")
+        if cache is not None and cache[2] + 1 < refit_every:
+            forest = cast(_ResidualQuantileForest, cache[1]).set_window(scores)
+            self._spci_cache = (scores.copy(), forest, cache[2] + 1)
+            return forest
+        forest = _ResidualQuantileForest(
+            random_state=self.random_state, n_jobs=self.n_jobs, **params
+        ).fit(scores)
+        self._spci_cache = (scores.copy(), forest, 0)
         return forest
 
     def _predict_spci(
