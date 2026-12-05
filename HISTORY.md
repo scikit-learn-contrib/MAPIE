@@ -1,12 +1,20 @@
 # History
 
+
 ## 1.x.x (2027-xx-xx)
+
+### Features
+
+- Add `BinaryClassificationCRController` for Conformal Risk Control in binary classification, with custom bounded monotone per-example losses. (issue #1001)
+
+### Improvements and refactoring
 
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
 - Update CI : sonarqube is only run when merging to master
 - Add educational notebooks on classification
 - Update project's description in readme
+
 
 ## 1.6.0 (2026-10-19)
 
@@ -32,6 +40,7 @@
   order statistic, using the same finite-sample correction as the other
   regression methods. (issue #991)
 - Fix `CrossConformalizedQuantileRegressor` CV+ algorithm to compute quantiles of pprediction + scores instead of quantiles of aggregated predictions + scores.
+
 
 ### Documentation
 
