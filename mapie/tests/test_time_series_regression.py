@@ -13,9 +13,10 @@ from sklearn.utils.estimator_checks import check_estimator
 from typing_extensions import TypedDict
 
 from mapie.aggregation_functions import aggregate_all
-from mapie.conformity_scores import AbsoluteConformityScore
+from mapie.conformity_scores import AbsoluteConformityScore, GammaConformityScore
 from mapie.metrics.regression import regression_coverage_score
 from mapie.regression import TimeSeriesRegressor
+from mapie.regression._spci import _ResidualQuantileForest, _spci_bounds
 from mapie.subsample import BlockBootstrap
 
 pytestmark = pytest.mark.filterwarnings(
@@ -511,3 +512,94 @@ def test_sample_weight_as_top_level_kwarg_raises() -> None:
     )
     with pytest.raises(TypeError, match="fit_params"):
         mapie_ts_reg.fit(X, y, sample_weight=np.ones(len(X)))
+
+
+def _spci_data(n: int = 300):
+    rng = np.random.RandomState(0)
+    x = np.zeros(n)
+    for i in range(1, n):
+        x[i] = 0.7 * x[i - 1] + rng.normal()
+    X = np.column_stack([x[2:-1], x[1:-2], x[:-3]])
+    return X, x[3:]
+
+
+def _spci_regressor(**kwargs) -> TimeSeriesRegressor:
+    X, y = _spci_data()
+    params = dict(
+        method="spci",
+        cv=BlockBootstrap(n_resamplings=10, n_blocks=5, random_state=0),
+        agg_function="mean",
+        random_state=0,
+        spci_params={"window_size": 3, "n_estimators": 10, "min_samples_leaf": 5},
+    )
+    params.update(kwargs)
+    return TimeSeriesRegressor(LinearRegression(), **params).fit(X, y)
+
+
+def test_spci_predict_shapes_and_order() -> None:
+    X, _ = _spci_data()
+    mapie = _spci_regressor()
+    y_pred, y_pis = mapie.predict(X[:7], confidence_level=[0.8, 0.9], ensemble=True)
+    assert y_pred.shape == (7,)
+    assert y_pis.shape == (7, 2, 2)
+    assert np.all(y_pis[:, 0, :] <= y_pis[:, 1, :])
+    assert mapie.predict(X[:7], ensemble=True).shape == (7,)
+
+
+def test_spci_forest_is_refitted_only_after_update() -> None:
+    X, y = _spci_data()
+    mapie = _spci_regressor()
+    mapie.predict(X[:2], confidence_level=0.9)
+    forest = mapie._spci_cache[1]
+    mapie.predict(X[:2], confidence_level=0.9)
+    assert mapie._spci_cache[1] is forest
+    with pytest.warns(UserWarning):
+        mapie.update(X[:2], y[:2])
+    mapie.predict(X[:2], confidence_level=0.9)
+    assert mapie._spci_cache[1] is not forest
+
+
+def test_spci_ignores_missing_conformity_scores() -> None:
+    X, _ = _spci_data()
+    mapie = _spci_regressor()
+    mapie.conformity_scores_[0] = np.nan
+    _, y_pis = mapie.predict(X[:3], confidence_level=0.9)
+    assert np.all(np.isfinite(y_pis))
+
+
+def test_spci_requires_enough_scores_and_known_params() -> None:
+    X, _ = _spci_data()
+    with pytest.raises(ValueError, match="Unknown spci_params"):
+        _spci_regressor(spci_params={"bad": 1}).predict(X[:2], confidence_level=0.9)
+    with pytest.raises(ValueError, match="more conformity scores"):
+        _spci_regressor(spci_params={"window_size": 1000}).predict(
+            X[:2], confidence_level=0.9
+        )
+
+
+@pytest.mark.parametrize(
+    "conformity_score", [AbsoluteConformityScore(sym=True), GammaConformityScore()]
+)
+def test_spci_requires_default_conformity_score(conformity_score) -> None:
+    X, y = _spci_data()
+    mapie = TimeSeriesRegressor(
+        LinearRegression(),
+        method="spci",
+        cv=BlockBootstrap(n_resamplings=10, n_blocks=5, random_state=0),
+        conformity_score=conformity_score,
+    ).fit(X, np.abs(y) + 1)
+    with pytest.raises(ValueError, match="requires the default conformity score"):
+        mapie.predict(X[:2], confidence_level=0.9)
+
+
+def test_residual_quantile_forest() -> None:
+    scores = np.random.RandomState(0).normal(size=200)
+    forest = _ResidualQuantileForest(3, 10, 5, random_state=0).fit(scores)
+    quantiles = forest.quantiles(np.array([0.0, 0.25, 0.5, 0.75, 1.0]))
+    assert np.all(np.diff(quantiles) >= 0)
+    assert forest.targets_.min() <= quantiles[0]
+    assert quantiles[-1] <= forest.targets_.max()
+    constant = _ResidualQuantileForest(3, 10, 5, random_state=0).fit(np.ones(50))
+    assert np.all(constant.quantiles(np.array([0.1, 0.9])) == 1.0)
+    low, up = _spci_bounds(forest, np.array([0.1, 0.2]))
+    assert np.all(low < up)

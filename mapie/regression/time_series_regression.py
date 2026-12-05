@@ -8,7 +8,8 @@ from numpy.typing import ArrayLike, NDArray
 from sklearn.base import RegressorMixin
 from sklearn.model_selection import BaseCrossValidator
 
-from mapie.conformity_scores import BaseRegressionScore
+from mapie.conformity_scores import AbsoluteConformityScore, BaseRegressionScore
+from mapie.regression._spci import _ResidualQuantileForest, _spci_bounds
 from mapie.regression.regression import _MapieRegressor
 from mapie.utils import (
     _check_alpha,
@@ -20,7 +21,7 @@ from mapie.utils import (
 class TimeSeriesRegressor(_MapieRegressor):
     """
     Prediction intervals with out-of-fold residuals for time series.
-    This class only has two valid `method` : `"enbpi"` or `"aci"`
+    This class has three valid `method` : `"enbpi"`, `"aci"` or `"spci"`
 
     The prediction intervals are calibrated on a split of the trained data.
     Both strategies are estimating prediction intervals
@@ -40,11 +41,34 @@ class TimeSeriesRegressor(_MapieRegressor):
     coefficient to adjust the strength of the correction. If the quantile is
     equal to zero, the method will produce an infinite set size.
 
+    The SPCI strategy replaces the empirical quantiles of the residuals by the
+    quantiles of the next residual predicted from the latest `window_size`
+    residuals with a quantile regression forest, which accounts for serial
+    dependence. The interval is the narrowest one among the candidates
+    `[Q(beta), Q(1 - alpha + beta)]` with `beta` in `[0, alpha]`. The residuals
+    are the ones kept in `conformity_scores_`: call `update` after each new
+    observation to slide them, and `predict` gives the intervals for the next
+    step. The forest is refitted only when the residuals have changed.
+    It requires the default conformity score and `cv=BlockBootstrap(...)`.
+
+    Parameters
+    ----------
+    spci_params: Optional[dict]
+        Only used with `method="spci"`. Keys among `"window_size"` (number
+        of past residuals used as input, default 10), `"n_estimators"`
+        (number of trees, default 50) and `"min_samples_leaf"` (default 20).
+
+        By default `None`.
+
     References
     ----------
     Chen Xu, and Yao Xie.
     "Conformal prediction for dynamic time-series."
     https://arxiv.org/abs/2010.09107
+
+    Chen Xu, and Yao Xie.
+    "Sequential predictive conformal inference for time series."
+    https://arxiv.org/abs/2212.03463
 
     Isaac Gibbs, Emmanuel Candes
     "Adaptive conformal inference under distribution shift"
@@ -57,7 +81,7 @@ class TimeSeriesRegressor(_MapieRegressor):
     """
 
     cv_need_agg_function_ = _MapieRegressor.cv_need_agg_function_ + ["BlockBootstrap"]
-    valid_methods_ = ["enbpi", "aci"]
+    valid_methods_ = ["enbpi", "aci", "spci"]
     default_sym_ = False
 
     def __init__(
@@ -70,7 +94,9 @@ class TimeSeriesRegressor(_MapieRegressor):
         verbose: int = 0,
         conformity_score: Optional[BaseRegressionScore] = None,
         random_state: Optional[Union[int, np.random.RandomState]] = None,
+        spci_params: Optional[dict] = None,
     ) -> None:
+        self.spci_params = spci_params
         super().__init__(
             estimator=estimator,
             method=method,
@@ -177,6 +203,52 @@ class TimeSeriesRegressor(_MapieRegressor):
         )
         self.conformity_scores_[-len(new_conformity_scores_) :] = new_conformity_scores_
         return self
+
+    def _get_spci_forest(self) -> _ResidualQuantileForest:
+        """
+        Quantile forest fitted on the current conformity scores (missing scores
+        are dropped). It is refitted only if the scores changed since last call.
+        """
+        scores = np.asarray(self.conformity_scores_, dtype=float)
+        scores = scores[~np.isnan(scores)]
+        cache = getattr(self, "_spci_cache", None)
+        if cache is not None and np.array_equal(cache[0], scores):
+            return cast(_ResidualQuantileForest, cache[1])
+        params = {"window_size": 10, "n_estimators": 50, "min_samples_leaf": 20}
+        params.update(self.spci_params or {})
+        unknown = set(params) - {"window_size", "n_estimators", "min_samples_leaf"}
+        if unknown:
+            raise ValueError(f"Unknown spci_params keys: {sorted(unknown)}.")
+        forest = _ResidualQuantileForest(random_state=self.random_state, **params).fit(
+            scores
+        )
+        self._spci_cache = (scores.copy(), forest)
+        return forest
+
+    def _predict_spci(
+        self,
+        X: ArrayLike,
+        alpha: NDArray,
+        ensemble: bool,
+        **predict_params,
+    ) -> Tuple[NDArray, NDArray]:
+        check_is_fitted(self)
+        score = self.conformity_score_function_
+        if not isinstance(score, AbsoluteConformityScore) or score.sym:
+            raise ValueError(
+                "method='spci' requires the default conformity score "
+                "(AbsoluteConformityScore with sym=False)."
+            )
+        y_pred = np.array(
+            self.estimator_.predict(
+                X, ensemble, return_multi_pred=False, **predict_params
+            )
+        )
+        lower, upper = _spci_bounds(self._get_spci_forest(), alpha)
+        bounds = np.stack(
+            [y_pred[:, np.newaxis] + lower, y_pred[:, np.newaxis] + upper], axis=1
+        )
+        return y_pred, bounds
 
     @staticmethod
     def _check_gamma(gamma: float) -> None:
@@ -399,7 +471,7 @@ class TimeSeriesRegressor(_MapieRegressor):
         If you want to adapt confidence level, use adapt_conformal_inference instead.
         """)
         self._check_method(self.method)
-        if self.method not in ["enbpi", "aci"]:
+        if self.method not in ["enbpi", "aci", "spci"]:
             raise ValueError(
                 f"Invalid method. Allowed values are {self.valid_methods_}."
             )
@@ -470,6 +542,8 @@ class TimeSeriesRegressor(_MapieRegressor):
                 optimize_beta=optimize_beta,
                 **predict_params,
             )
+        if self.method == "spci" and alpha is not None:
+            return self._predict_spci(X, alpha, ensemble, **predict_params)
         if self.method == "aci":
             alpha = self._get_alpha(alpha)
 
