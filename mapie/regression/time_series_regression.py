@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Iterable, Optional, Tuple, Union, cast
+from typing import Any, Iterable, Optional, Tuple, Union, cast
 from warnings import warn
 
 import numpy as np
@@ -51,19 +51,13 @@ class TimeSeriesRegressor(_MapieRegressor):
     step. The forest is refitted only when the residuals have changed, see
     `refit_every`.
     It requires the default conformity score and `cv=BlockBootstrap(...)`.
-
-    Parameters
-    ----------
-    spci_params: Optional[dict]
-        Only used with `method="spci"`. Keys among `"window_size"` (number
-        of past residuals used as input, default 10), `"n_estimators"`
-        (number of trees, default 50), `"min_samples_leaf"` (default 20) and
-        `"refit_every"` (the forest is refitted every `refit_every` calls to
-        `update`, default 1; a larger value is faster but the forest is
-        then fitted on older residuals). The forest is fitted with `n_jobs`
-        jobs.
-
-        By default `None`.
+    The SPCI strategy is configured with the `spci_params` dictionary, whose
+    optional keys are `"window_size"` (number of past residuals used as input,
+    default 10), `"n_estimators"` (number of trees, default 50),
+    `"min_samples_leaf"` (default 20) and `"refit_every"` (the forest is
+    refitted every `refit_every` calls to `update`, default 1; a larger value
+    is faster but the forest is then fitted on older residuals). The forest is
+    fitted with `n_jobs` jobs.
 
     References
     ----------
@@ -209,17 +203,7 @@ class TimeSeriesRegressor(_MapieRegressor):
         self.conformity_scores_[-len(new_conformity_scores_) :] = new_conformity_scores_
         return self
 
-    def _get_spci_forest(self) -> _ResidualQuantileForest:
-        """
-        Quantile forest for the current conformity scores (missing scores are
-        dropped). It is refitted every `refit_every` changes of the scores; in
-        between, only its input window follows the latest scores.
-        """
-        scores = np.asarray(self.conformity_scores_, dtype=float)
-        scores = scores[~np.isnan(scores)]
-        cache = getattr(self, "_spci_cache", None)
-        if cache is not None and np.array_equal(cache[0], scores):
-            return cast(_ResidualQuantileForest, cache[1])
+    def _get_spci_params(self) -> dict:
         params = {
             "window_size": 10,
             "n_estimators": 50,
@@ -235,9 +219,37 @@ class TimeSeriesRegressor(_MapieRegressor):
         }
         if unknown:
             raise ValueError(f"Unknown spci_params keys: {sorted(unknown)}.")
-        refit_every = params.pop("refit_every")
+        refit_every = params["refit_every"]
         if not isinstance(refit_every, int) or refit_every < 1:
             raise ValueError("spci_params['refit_every'] must be an integer >= 1.")
+        return params
+
+    def fit(
+        self,
+        X: ArrayLike,
+        y: ArrayLike,
+        groups: Optional[ArrayLike] = None,
+        **kwargs: Any,
+    ) -> TimeSeriesRegressor:
+        if self.method == "spci":
+            self._get_spci_params()
+        self._spci_cache: Optional[Tuple[NDArray, _ResidualQuantileForest, int]] = None
+        super().fit(X, y, groups, **kwargs)
+        return self
+
+    def _get_spci_forest(self) -> _ResidualQuantileForest:
+        """
+        Quantile forest for the current conformity scores (missing scores are
+        dropped). It is refitted every `refit_every` changes of the scores; in
+        between, only its input window follows the latest scores.
+        """
+        scores = np.asarray(self.conformity_scores_, dtype=float)
+        scores = scores[~np.isnan(scores)]
+        cache = getattr(self, "_spci_cache", None)
+        if cache is not None and np.array_equal(cache[0], scores):
+            return cast(_ResidualQuantileForest, cache[1])
+        params = self._get_spci_params()
+        refit_every = params.pop("refit_every")
         if cache is not None and cache[2] + 1 < refit_every:
             forest = cast(_ResidualQuantileForest, cache[1]).set_window(scores)
             self._spci_cache = (scores.copy(), forest, cache[2] + 1)

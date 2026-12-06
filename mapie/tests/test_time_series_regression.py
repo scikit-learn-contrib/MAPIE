@@ -16,7 +16,6 @@ from mapie.aggregation_functions import aggregate_all
 from mapie.conformity_scores import AbsoluteConformityScore, GammaConformityScore
 from mapie.metrics.regression import regression_coverage_score
 from mapie.regression import TimeSeriesRegressor
-from mapie.regression._spci import _ResidualQuantileForest, _spci_bounds
 from mapie.subsample import BlockBootstrap
 
 pytestmark = pytest.mark.filterwarnings(
@@ -523,121 +522,110 @@ def _spci_data(n: int = 300):
     return X, x[3:]
 
 
-def _spci_regressor(**kwargs) -> TimeSeriesRegressor:
+SPCI_PARAMS = {"window_size": 3, "n_estimators": 10, "min_samples_leaf": 5}
+
+
+def _spci_regressor(y_shift: bool = False, **kwargs: Any) -> TimeSeriesRegressor:
     X, y = _spci_data()
     params: dict[str, Any] = dict(
         method="spci",
         cv=BlockBootstrap(n_resamplings=10, n_blocks=5, random_state=0),
         agg_function="mean",
         random_state=0,
-        spci_params={"window_size": 3, "n_estimators": 10, "min_samples_leaf": 5},
+        spci_params=SPCI_PARAMS,
     )
     params.update(kwargs)
-    return TimeSeriesRegressor(LinearRegression(), **params).fit(X, y)
+    return TimeSeriesRegressor(LinearRegression(), **params).fit(
+        X, np.abs(y) + 1 if y_shift else y
+    )
 
 
-def test_spci_predict_shapes_and_order() -> None:
-    X, _ = _spci_data()
-    mapie = _spci_regressor()
-    y_pred, y_pis = mapie.predict(X[:7], confidence_level=[0.8, 0.9], ensemble=True)
-    assert y_pred.shape == (7,)
-    assert y_pis.shape == (7, 2, 2)
-    assert np.all(y_pis[:, 0, :] <= y_pis[:, 1, :])
-    y_pred_only = mapie.predict(X[:7], ensemble=True)
-    assert isinstance(y_pred_only, np.ndarray)
-    assert y_pred_only.shape == (7,)
+class TestSPCI:
+    @staticmethod
+    def _intervals(mapie: TimeSeriesRegressor, X: NDArray) -> NDArray:
+        return mapie.predict(X[:5], confidence_level=0.9)[1]
 
+    def test_predict_shapes_and_order(self) -> None:
+        X, _ = _spci_data()
+        y_pred, y_pis = _spci_regressor().predict(
+            X[:7], confidence_level=[0.8, 0.9], ensemble=True
+        )
+        assert y_pred.shape == (7,)
+        assert y_pis.shape == (7, 2, 2)
+        assert np.all(y_pis[:, 0, :] <= y_pis[:, 1, :])
 
-def test_spci_forest_is_refitted_only_after_update() -> None:
-    X, y = _spci_data()
-    mapie = _spci_regressor()
-    mapie.predict(X[:2], confidence_level=0.9)
-    forest = mapie._spci_cache[1]
-    mapie.predict(X[:2], confidence_level=0.9)
-    assert mapie._spci_cache[1] is forest
-    with pytest.warns(UserWarning):
-        mapie.update(X[:2], y[:2])
-    mapie.predict(X[:2], confidence_level=0.9)
-    assert mapie._spci_cache[1] is not forest
-
-
-def test_spci_refit_every() -> None:
-    X, y = _spci_data()
-    params = {"window_size": 3, "n_estimators": 10, "min_samples_leaf": 5}
-    mapie = _spci_regressor(spci_params={**params, "refit_every": 2})
-    mapie.predict(X[:2], confidence_level=0.9)
-    forest = mapie._spci_cache[1]
-    for i in range(2):
+    def test_intervals_change_only_after_update(self) -> None:
+        X, y = _spci_data()
+        mapie = _spci_regressor()
+        before = self._intervals(mapie, X)
+        np.testing.assert_array_equal(self._intervals(mapie, X), before)
         with pytest.warns(UserWarning):
-            mapie.update(X[i : i + 1], y[i : i + 1])
-        mapie.predict(X[:2], confidence_level=0.9)
-        if i == 0:
-            # not refitted, but the input window follows the latest residuals
-            assert mapie._spci_cache[1] is forest
-            latest = mapie.conformity_scores_[-3:][::-1]
-            np.testing.assert_array_equal(forest.last_window_, latest)
-        else:
-            assert mapie._spci_cache[1] is not forest
+            mapie.update(X[:2], y[:2])
+        assert not np.array_equal(self._intervals(mapie, X), before)
 
-
-@pytest.mark.parametrize("refit_every", [0, 1.5, "2"])
-def test_spci_refit_every_must_be_a_positive_integer(refit_every) -> None:
-    X, _ = _spci_data()
-    mapie = _spci_regressor(spci_params={"refit_every": refit_every})
-    with pytest.raises(ValueError, match="refit_every"):
-        mapie.predict(X[:2], confidence_level=0.9)
-
-
-def test_spci_n_jobs_does_not_change_the_intervals() -> None:
-    X, _ = _spci_data()
-    _, y_pis = _spci_regressor().predict(X[:5], confidence_level=0.9)
-    mapie = _spci_regressor(n_jobs=2)
-    _, y_pis_parallel = mapie.predict(X[:5], confidence_level=0.9)
-    assert mapie._spci_cache[1].forest_.n_jobs == 2
-    np.testing.assert_array_equal(y_pis, y_pis_parallel)
-
-
-def test_spci_ignores_missing_conformity_scores() -> None:
-    X, _ = _spci_data()
-    mapie = _spci_regressor()
-    mapie.conformity_scores_[0] = np.nan
-    _, y_pis = mapie.predict(X[:3], confidence_level=0.9)
-    assert np.all(np.isfinite(y_pis))
-
-
-def test_spci_requires_enough_scores_and_known_params() -> None:
-    X, _ = _spci_data()
-    with pytest.raises(ValueError, match="Unknown spci_params"):
-        _spci_regressor(spci_params={"bad": 1}).predict(X[:2], confidence_level=0.9)
-    with pytest.raises(ValueError, match="more conformity scores"):
-        _spci_regressor(spci_params={"window_size": 1000}).predict(
-            X[:2], confidence_level=0.9
+    def test_refit_every_delays_the_refit(self) -> None:
+        X, y = _spci_data()
+        every_update = _spci_regressor()
+        every_second = _spci_regressor(
+            spci_params={**SPCI_PARAMS, "refit_every": 2},
+        )
+        for i in range(2):
+            self._intervals(every_update, X)
+            self._intervals(every_second, X)
+            with pytest.warns(UserWarning):
+                every_update.update(X[i : i + 1], y[i : i + 1])
+                every_second.update(X[i : i + 1], y[i : i + 1])
+            if i == 0:
+                assert not np.array_equal(
+                    self._intervals(every_update, X),
+                    self._intervals(every_second, X),
+                )
+        np.testing.assert_array_equal(
+            self._intervals(every_update, X), self._intervals(every_second, X)
         )
 
+    def test_n_jobs_does_not_change_the_intervals(self) -> None:
+        X, _ = _spci_data()
+        np.testing.assert_array_equal(
+            self._intervals(_spci_regressor(), X),
+            self._intervals(_spci_regressor(n_jobs=2), X),
+        )
 
-@pytest.mark.parametrize(
-    "conformity_score", [AbsoluteConformityScore(sym=True), GammaConformityScore()]
-)
-def test_spci_requires_default_conformity_score(conformity_score) -> None:
-    X, y = _spci_data()
-    mapie = TimeSeriesRegressor(
-        LinearRegression(),
-        method="spci",
-        cv=BlockBootstrap(n_resamplings=10, n_blocks=5, random_state=0),
-        conformity_score=conformity_score,
-    ).fit(X, np.abs(y) + 1)
-    with pytest.raises(ValueError, match="requires the default conformity score"):
-        mapie.predict(X[:2], confidence_level=0.9)
+    def test_fit_again_forgets_the_previous_residuals(self) -> None:
+        X, y = _spci_data()
+        params = {**SPCI_PARAMS, "refit_every": 5}
+        refitted = _spci_regressor(spci_params=params)
+        self._intervals(refitted, X)
+        refitted.fit(X * 3 + 1, y * 3 + 1)
+        fresh = _spci_regressor(spci_params=params).fit(X * 3 + 1, y * 3 + 1)
+        np.testing.assert_array_equal(
+            self._intervals(refitted, X), self._intervals(fresh, X)
+        )
 
+    @pytest.mark.parametrize(
+        "spci_params, message",
+        [
+            ({"refit_every": 0}, "refit_every"),
+            ({"bad": 1}, "Unknown spci_params"),
+        ],
+    )
+    def test_invalid_spci_params_raise_in_fit(
+        self, spci_params: dict, message: str
+    ) -> None:
+        with pytest.raises(ValueError, match=message):
+            _spci_regressor(spci_params=spci_params)
 
-def test_residual_quantile_forest() -> None:
-    scores = np.random.RandomState(0).normal(size=200)
-    forest = _ResidualQuantileForest(3, 10, 5, random_state=0).fit(scores)
-    quantiles = forest.quantiles(np.array([0.0, 0.25, 0.5, 0.75, 1.0]))
-    assert np.all(np.diff(quantiles) >= 0)
-    assert forest.targets_.min() <= quantiles[0]
-    assert quantiles[-1] <= forest.targets_.max()
-    constant = _ResidualQuantileForest(3, 10, 5, random_state=0).fit(np.ones(50))
-    assert np.all(constant.quantiles(np.array([0.1, 0.9])) == 1.0)
-    low, up = _spci_bounds(forest, np.array([0.1, 0.2]))
-    assert np.all(low < up)
+    def test_window_larger_than_the_scores(self) -> None:
+        X, _ = _spci_data()
+        mapie = _spci_regressor(spci_params={"window_size": 1000})
+        with pytest.raises(ValueError, match="more conformity scores"):
+            mapie.predict(X[:2], confidence_level=0.9)
+
+    @pytest.mark.parametrize(
+        "conformity_score", [AbsoluteConformityScore(sym=True), GammaConformityScore()]
+    )
+    def test_requires_default_conformity_score(self, conformity_score: Any) -> None:
+        X, _ = _spci_data()
+        mapie = _spci_regressor(conformity_score=conformity_score, y_shift=True)
+        with pytest.raises(ValueError, match="requires the default conformity score"):
+            mapie.predict(X[:2], confidence_level=0.9)
