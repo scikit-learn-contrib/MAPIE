@@ -36,7 +36,6 @@ from mapie.utils import (
     _check_cv_not_string,
     _check_if_param_in_allowed_values,
     _check_lower_upper_bounds,
-    _check_n_features_in,
     _check_n_jobs,
     _check_n_samples,
     _check_no_agg_cv,
@@ -724,43 +723,6 @@ def test_invalid_alpha(alpha: Any) -> None:
 def test_valid_alpha(alpha: Any) -> None:
     """Test that valid alphas raise no errors."""
     _check_alpha(alpha=alpha)
-
-
-@pytest.mark.parametrize("cv", ["prefit", None])
-def test_check_n_features_in_estimator_without_attribute(cv: Any) -> None:
-    """
-    Test that estimators fitted with a right number of features
-    but missing an n_features_in_ attribute raise no errors.
-    """
-    estimator = DumbEstimator()
-    n_features_in = _check_n_features_in(X=X, cv=cv, estimator=estimator)
-    assert n_features_in == n_features
-
-
-def test_check_n_features_in_X_1d_array() -> None:
-    """
-    Test that _check_n_features_in returns 1 for a one-dimensional array.
-    """
-    X_1d = np.array([1, 2, 3, 4, 5])
-    n_features_in = _check_n_features_in(X=X_1d)
-    assert n_features_in == 1
-
-
-def test_check_n_features_in_X_without_shape() -> None:
-    """
-    Test that _check_n_features_in handles objects without shape attribute.
-    """
-    n_features_in = _check_n_features_in(X=[[1, 2], [3, 4], [5, 6]])
-    assert n_features_in == 2
-
-
-def test_check_n_features_in_invalid_prefit_estimator() -> None:
-    """
-    Test that estimators fitted with a wrong number of features raise errors.
-    """
-    estimator = LinearRegression().fit(X, y)
-    with pytest.raises(ValueError, match=r".*mismatch between.*"):
-        _check_n_features_in(X_toy, cv="prefit", estimator=estimator)
 
 
 @pytest.mark.parametrize(

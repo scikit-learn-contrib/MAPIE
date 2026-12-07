@@ -21,7 +21,7 @@ from sklearn.model_selection import (
 from sklearn.pipeline import Pipeline
 from sklearn.utils import _safe_indexing
 from sklearn.utils.multiclass import type_of_target
-from sklearn.utils.validation import _check_sample_weight, _num_features, column_or_1d
+from sklearn.utils.validation import _check_sample_weight, column_or_1d
 
 
 # This function is the only public utility of MAPIE as of v1 release
@@ -490,65 +490,6 @@ def _check_alpha(
             "Invalid confidence_level or alpha. Allowed values are between 0 and 1."
         )
     return alpha_np
-
-
-def _check_n_features_in(
-    X: ArrayLike,
-    cv: Optional[Union[float, str, BaseCrossValidator]] = None,
-    estimator: Optional[Union[RegressorMixin, ClassifierMixin]] = None,
-) -> int:
-    """
-    Check the expected number of training features.
-    In general it is simply the number of columns in the data.
-    If `cv=="prefit"` however,
-    it can be deduced from the estimator's `n_features_in_` attribute.
-    These two values absolutely must coincide.
-
-    Parameters
-    ----------
-    cv: Optional[Union[float, str]]
-        The cross-validation strategy for computing scores,
-        by default `None`.
-
-    X: ArrayLike of shape (n_samples, n_features)
-        Data passed into the `fit` method.
-
-    estimator: RegressorMixin
-        Backend estimator of MAPIE.
-
-    Returns
-    -------
-    int
-        Expected number of training features.
-
-    Raises
-    ------
-    ValueError
-        If there is an inconsistency between the shape of the dataset
-        and the one expected by the estimator.
-
-    Examples
-    --------
-    >>> import numpy as np
-    >>> from mapie.utils import _check_n_features_in
-    >>> X = np.array([[1,2,3,4,5], [6,7,8,9,10], [11,12,13,14,15]])
-    >>> print(_check_n_features_in(X))
-    5
-    """
-    if hasattr(X, "shape"):
-        shape = np.shape(X)
-        if len(shape) <= 1:
-            n_features_in = 1
-        else:
-            n_features_in = shape[1]
-    else:
-        n_features_in = _num_features(X)
-    if cv == "prefit" and hasattr(estimator, "n_features_in_"):
-        if cast(Any, estimator).n_features_in_ != n_features_in:
-            raise ValueError(
-                "Invalid mismatch between ", "X.shape and estimator.n_features_in_."
-            )
-    return n_features_in
 
 
 def _check_alpha_and_n_samples(

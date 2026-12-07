@@ -20,7 +20,6 @@ from ._venn_abers import VennAbers, VennAbersMultiClass, predict_proba_prefitted
 from .utils import (
     _check_estimator_classification,
     _check_estimator_fit_predict,
-    _check_n_features_in,
     _check_null_weight,
     _fit_estimator,
     check_is_fitted,
@@ -534,7 +533,6 @@ class TopLabelCalibrator(BaseEstimator, ClassifierMixin):
         estimator = _check_estimator_classification(X, y, cv, self.estimator)
         calibrator = self._check_calibrator(self.calibrator)
         sample_weight, X, y = _check_null_weight(sample_weight, X, y)
-        self.n_features_in_ = _check_n_features_in(X, cv, estimator)
         random_state = check_random_state(random_state)
 
         if cv == "prefit":

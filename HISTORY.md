@@ -7,6 +7,10 @@
 - Update CI : sonarqube is only run when merging to master
 - Add educational notebooks on classification
 - Update project's description in readme
+- Remove `_check_n_features_in`, which compared `X.shape[1]` with the estimator's
+  `n_features_in_` and rejected valid prefit estimators on non-2D inputs such as
+  time series. Input shape checks are left to the estimator, and MAPIE classes
+  no longer set `n_features_in_`. (issue #1050)
 
 ## 1.6.0 (2026-10-19)
 
