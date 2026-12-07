@@ -30,7 +30,6 @@ from mapie.utils import (
     _check_cv_not_string,
     _check_deprecated_sample_weight_kwarg,
     _check_estimator_classification,
-    _check_n_features_in,
     _check_n_jobs,
     _check_null_weight,
     _check_predict_params,
@@ -703,9 +702,6 @@ class _MapieClassifier(ClassifierMixin, BaseEstimator):
     conformity_score_function_: BaseClassificationScore
         Score function that handle all that is related to conformity scores.
 
-    n_features_in_: int
-        Number of features passed to the fit method.
-
     conformity_scores_: ArrayLike of shape (n_samples_train)
         The conformity scores used to calibrate the prediction sets.
 
@@ -754,7 +750,6 @@ class _MapieClassifier(ClassifierMixin, BaseEstimator):
 
     fit_attributes = [
         "estimator_",
-        "n_features_in_",
         "conformity_scores_",
         "conformity_score_function_",
         "classes_",
@@ -890,7 +885,6 @@ class _MapieClassifier(ClassifierMixin, BaseEstimator):
         y = cast(NDArray, y)
 
         estimator = _check_estimator_classification(X, y, cv, self.estimator)
-        self.n_features_in_ = _check_n_features_in(X, cv, estimator)
 
         self.n_classes_, self.classes_ = self._get_classes_info(estimator, y)
         self.label_encoder_ = self._get_label_encoder()

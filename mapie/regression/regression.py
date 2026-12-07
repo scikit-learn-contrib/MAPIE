@@ -34,7 +34,6 @@ from mapie.utils import (
     _check_deprecated_sample_weight_kwarg,
     _check_estimator_fit_predict,
     _check_if_param_in_allowed_values,
-    _check_n_features_in,
     _check_n_jobs,
     _check_null_weight,
     _check_predict_params,
@@ -1222,9 +1221,6 @@ class _MapieRegressor(RegressorMixin, BaseEstimator):
     conformity_scores_: ArrayLike of shape (n_samples_train,)
         Conformity scores between `y_train` and `y_pred`.
 
-    n_features_in_: int
-        Number of features passed to the `fit` method.
-
     References
     ----------
     Rina Foygel Barber, Emmanuel J. Candès,
@@ -1269,7 +1265,6 @@ class _MapieRegressor(RegressorMixin, BaseEstimator):
         "estimator_",
         "conformity_scores_",
         "conformity_score_function_",
-        "n_features_in_",
     ]
 
     def __init__(
@@ -1508,8 +1503,6 @@ class _MapieRegressor(RegressorMixin, BaseEstimator):
         sample_weight, X, y = _check_null_weight(sample_weight, X, y)
         if sample_weight is not None:
             self._fit_params["sample_weight"] = sample_weight
-
-        self.n_features_in_ = _check_n_features_in(X)
 
         # Casting
         cv = cast(BaseCrossValidator, cv)

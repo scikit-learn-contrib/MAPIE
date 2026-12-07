@@ -4,13 +4,14 @@ from typing import Any, List, Tuple
 
 import numpy as np
 import pytest
-from sklearn.base import BaseEstimator
+from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.datasets import make_classification, make_regression
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.linear_model import LinearRegression, LogisticRegression, QuantileRegressor
 from sklearn.model_selection import KFold, train_test_split
 from sklearn.pipeline import make_pipeline
 
+from mapie.calibration import TopLabelCalibrator
 from mapie.classification import (
     CrossConformalClassifier,
     SplitConformalClassifier,
@@ -344,7 +345,48 @@ def test_valid_prefit_estimator(pack: Tuple[BaseEstimator, BaseEstimator]) -> No
     mapie_estimator = MapieEstimator(estimator=estimator, cv="prefit")
     mapie_estimator.fit(X_toy, y_toy)
     check_sklearn_user_model_is_fitted(mapie_estimator)
-    assert mapie_estimator.n_features_in_ == 1
+
+
+class FlattenClassifier(ClassifierMixin, BaseEstimator):
+    """Classifier accepting 3D inputs such as time series (n_samples, time, dim)."""
+
+    def fit(self, X, y):
+        self.estimator_ = LogisticRegression().fit(X.reshape(len(X), -1), y)
+        self.classes_ = self.estimator_.classes_
+        self.n_features_in_ = self.estimator_.n_features_in_
+        return self
+
+    def predict(self, X):
+        return self.estimator_.predict(X.reshape(len(X), -1))
+
+    def predict_proba(self, X):
+        return self.estimator_.predict_proba(X.reshape(len(X), -1))
+
+
+@pytest.fixture(scope="module")
+def dataset_classification_3d(dataset_classification):
+    return tuple(
+        a.reshape(len(a), 4, 5) if a.ndim == 2 else a for a in dataset_classification
+    )
+
+
+def test_split_conformal_classifier_accepts_3d_input(dataset_classification_3d):
+    X_train, X_conformalize, X_test, y_train, y_conformalize, _ = (
+        dataset_classification_3d
+    )
+    estimator = FlattenClassifier().fit(X_train, y_train)
+    mapie = SplitConformalClassifier(estimator=estimator, prefit=True)
+    mapie.conformalize(X_conformalize, y_conformalize)
+    _, prediction_sets = mapie.predict_set(X_test)
+    assert prediction_sets.shape[0] == len(X_test)
+
+
+def test_top_label_calibrator_accepts_3d_input(dataset_classification_3d):
+    X_train, X_calib, X_test, y_train, y_calib, _ = dataset_classification_3d
+    estimator = FlattenClassifier().fit(X_train, y_train)
+    calibrator = TopLabelCalibrator(estimator=estimator, cv="prefit")
+    calibrator.fit(X_calib, y_calib)
+    assert calibrator.predict_proba(X_test).shape == (len(X_test), 4)
 
 
 @pytest.mark.parametrize("MapieEstimator", MapieSimpleEstimators())
