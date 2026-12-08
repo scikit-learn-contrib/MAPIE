@@ -7,6 +7,7 @@
 - Update CI : sonarqube is only run when merging to master
 - Add educational notebooks on classification
 - Update project's description in readme
+- Fix Ames Housing dataset load
 
 ## 1.6.0 (2026-10-19)
 

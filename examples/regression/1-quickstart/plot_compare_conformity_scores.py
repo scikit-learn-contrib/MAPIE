@@ -11,8 +11,6 @@ The limit of the absolute residual conformity score is illustrated.
 We use here the OpenML house_prices dataset:
 https://www.openml.org/search?type=data&sort=runs&id=42165&status=active.
 
-The example loads a copy of the data from Kaggle.
-
 The data is modelled by a Random Forest model
 `RandomForestRegressor` with a fixed parameter set.
 The prediction intervals are determined by means of the MAPIE regressor
@@ -34,15 +32,12 @@ but visually more relevant.
 The empirical coverage is similar between the two conformity scores.
 """
 
-import io
-import zipfile
-
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
-import requests
+
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import train_test_split
+from sklearn.datasets import fetch_openml
 
 from mapie.metrics.regression import regression_coverage_score
 from mapie.regression import CrossConformalRegressor
@@ -51,11 +46,11 @@ RANDOM_STATE = 42
 
 # Parameters
 features = [
-    "MS SubClass",
-    "Lot Area",
-    "Overall Qual",
-    "Overall Cond",
-    "Garage Area",
+    "MSSubClass",
+    "LotArea",
+    "OverallQual",
+    "OverallCond",
+    "GarageArea",
 ]
 target = "SalePrice"
 
@@ -71,17 +66,10 @@ model = RandomForestRegressor(**rf_kwargs)
 # a Gamma distribution.
 # Two sub datasets are extracted: the training and test ones.
 
-dataset_url = (
-    "https://www.kaggle.com"
-    + "/api/v1/datasets/download/shashanknecrothapa/ames-housing-dataset"
-)
-r = requests.get(dataset_url, stream=True)
-with zipfile.ZipFile(io.BytesIO(r.content)) as z:
-    with z.open("AmesHousing.csv") as file:
-        data = pd.read_csv(file)
+ames_housing_data = fetch_openml(data_id=42165)
 
-X = data[features]
-y = data[target]
+X = ames_housing_data.data[features]
+y = ames_housing_data.target
 
 X_train_conformalize, X_test, y_train_conformalize, y_test = train_test_split(
     X[features], y, test_size=0.2, random_state=RANDOM_STATE
