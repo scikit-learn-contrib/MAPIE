@@ -2,6 +2,9 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Fix cross-conformal and jackknife+-after-bootstrap methods computing in-sample
+  conformity scores when the splitter has no integer seed (e.g.
+  `KFold(shuffle=True)`, or the default `JackknifeAfterBootstrapRegressor`).
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
 - Update CI : sonarqube is only run when merging to master
