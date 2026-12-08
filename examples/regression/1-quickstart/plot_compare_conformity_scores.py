@@ -11,8 +11,6 @@ The limit of the absolute residual conformity score is illustrated.
 We use here the OpenML house_prices dataset:
 https://www.openml.org/search?type=data&sort=runs&id=42165&status=active.
 
-The example loads a copy of the data from Kaggle.
-
 The data is modelled by a Random Forest model
 `RandomForestRegressor` with a fixed parameter set.
 The prediction intervals are determined by means of the MAPIE regressor
