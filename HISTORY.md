@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Count observations on prediction interval endpoints as covered when updating
+  the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
 - Update CI : sonarqube is only run when merging to master
