@@ -67,5 +67,6 @@
 * Jakub Krasuski <Blizzeq>
 * Théodore Rezel <theodore.rezel@capgemini.com>
 * Aryan R. Ganjoo (@AryanRG)
+* Jefferyjia <Jefferyjia>
 
 To be continued ...
