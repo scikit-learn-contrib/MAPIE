@@ -8,6 +8,9 @@
 - Add educational notebooks on classification
 - Update project's description in readme
 - Fix Ames Housing dataset load
+- Fix `Subsample` and `BlockBootstrap` silently accepting non-positive
+  `n_resamplings`, and `BlockBootstrap` raising `ZeroDivisionError` instead
+  of `ValueError` for `length=0` or `n_blocks=0`.
 
 ## 1.6.0 (2026-10-19)
 
