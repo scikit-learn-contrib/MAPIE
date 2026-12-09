@@ -8,6 +8,9 @@
 - Add educational notebooks on classification
 - Update project's description in readme
 - Fix Ames Housing dataset load
+- Fix APS `include_last_label=False` to compute its quantile from the
+  non-randomized calibration scores, restoring the nominal coverage of the
+  deterministic prediction rule. (issue #1021)
 
 ## 1.6.0 (2026-10-19)
 
