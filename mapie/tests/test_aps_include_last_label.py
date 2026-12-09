@@ -52,9 +52,8 @@ def test_aps_include_last_label_false_coverage(confidence_level):
     _, ps = mcc.predict_set(
         X_test, conformity_score_params={"include_last_label": False}
     )
-    ps = np.asarray(ps)
-    if ps.ndim == 3:
-        ps = ps[:, :, 0]
+    # ``predict_set`` returns sets of shape (n_samples, n_classes, n_levels).
+    ps = np.asarray(ps)[:, :, 0]
     coverage = ps[np.arange(len(y_test)), y_test].mean()
 
     # The deterministic rule applied to a finite calibration set is
@@ -82,8 +81,6 @@ def test_aps_other_modes_unaffected():
             X_test,
             conformity_score_params={"include_last_label": include_last_label},
         )
-        ps = np.asarray(ps)
-        if ps.ndim == 3:
-            ps = ps[:, :, 0]
+        ps = np.asarray(ps)[:, :, 0]
         coverage = ps[np.arange(len(y_test)), y_test].mean()
         assert coverage >= lo
