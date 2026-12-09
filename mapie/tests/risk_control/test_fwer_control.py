@@ -350,3 +350,35 @@ def test_control_fwer_unknown_method():
     delta = 0.05
     with pytest.raises(ValueError, match=r".*Unknown FWER control method.*"):
         control_fwer(p_values, delta, fwer_method="invalid")
+
+
+def test_control_fwer_bonferroni_instance():
+    p_values = np.array([0.001, 0.02, 0.2])
+    delta = 0.05
+
+    valid_index = control_fwer(
+        p_values,
+        delta,
+        fwer_method=FWERBonferroniCorrection(),
+    )
+
+    assert np.array_equal(valid_index, np.array([0]))
+    assert np.array_equal(
+        valid_index,
+        control_fwer(p_values, delta, fwer_method="bonferroni"),
+    )
+
+
+@pytest.mark.parametrize(
+    "p_values",
+    [
+        np.array([[0.001, 0.02], [0.2, 0.8]]),
+        np.array([np.nan, 0.001]),
+        np.array([np.inf, 0.001]),
+        np.array([-0.1, 0.001]),
+        np.array([1.5, 0.001]),
+    ],
+)
+def test_control_fwer_invalid_p_values(p_values):
+    with pytest.raises(ValueError, match=r".*p_values must.*"):
+        control_fwer(p_values, delta=0.05, fwer_method="bonferroni")
