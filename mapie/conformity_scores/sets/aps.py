@@ -205,9 +205,14 @@ class APSConformityScore(NaiveConformityScore):
             # so its threshold must come from the non-randomized calibration
             # scores (the randomized quantile is only valid for the
             # "randomized" rule; using it with the deterministic rule makes
-            # the realized coverage fall below 1 - alpha).
+            # the realized coverage fall below 1 - alpha). This is the
+            # "prefit" calibration path: scores are computed once on the
+            # calibration set, so the non-randomized quantile is the matching
+            # threshold. The cv-splitter path (`agg_scores="mean"` with an int
+            # `cv`) is left unchanged here and tracked separately.
             if (
-                kwargs.get("include_last_label", True) is False
+                cv == "prefit"
+                and kwargs.get("include_last_label", True) is False
                 and hasattr(self, "conformity_scores_deterministic_")
             ):
                 conformity_scores = self.conformity_scores_deterministic_
