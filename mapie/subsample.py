@@ -13,6 +13,13 @@ from numpy.typing import NDArray
 from .utils import _check_n_samples
 
 
+def _check_positive_int(value: int, name: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise ValueError(f"`{name}` must be a positive integer.")
+    if value <= 0:
+        raise ValueError(f"`{name}` must be a positive integer.")
+
+
 class Subsample(BaseCrossValidator):
     """
     Generate a sampling method, that resamples the training set with
@@ -75,6 +82,7 @@ class Subsample(BaseCrossValidator):
         test : NDArray of shape (n_indices_test,)
             The testing set indices for that split.
         """
+        _check_positive_int(self.n_resamplings, "n_resamplings")
         indices = np.arange(_num_samples(X))
         n_samples = _check_n_samples(X, self.n_samples, indices)
         random_state = check_random_state(self.random_state)
@@ -98,6 +106,7 @@ class Subsample(BaseCrossValidator):
         int
             Returns the number of splitting iterations in the cross-validator.
         """
+        _check_positive_int(self.n_resamplings, "n_resamplings")
         return self.n_resamplings
 
 
@@ -181,6 +190,12 @@ class BlockBootstrap(BaseCrossValidator):  # type: ignore
                 "Exactly one argument between `length` or `n_blocks` has to be not None"
             )
 
+        _check_positive_int(self.n_resamplings, "n_resamplings")
+        if self.length is not None:
+            _check_positive_int(self.length, "length")
+        if self.n_blocks is not None:
+            _check_positive_int(self.n_blocks, "n_blocks")
+
         n = len(X)
 
         if self.n_blocks is not None:
@@ -233,4 +248,5 @@ class BlockBootstrap(BaseCrossValidator):  # type: ignore
         int
             Returns the number of splitting iterations in the cross-validator.
         """
+        _check_positive_int(self.n_resamplings, "n_resamplings")
         return self.n_resamplings
