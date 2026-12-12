@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Remove unused `n_jobs`, `random_state`, and `verbose` parameters from
+  `MultiLabelClassificationController`.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
