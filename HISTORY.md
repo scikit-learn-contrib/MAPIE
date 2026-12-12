@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Fix `expected_calibration_error` to split scores into `num_bins` bins instead
+  of `num_bins - 1` bins for `"uniform"` and `"quantile"` strategies.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
