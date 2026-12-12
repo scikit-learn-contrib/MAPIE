@@ -6,13 +6,10 @@ from typing import Callable, Iterable, Optional, Sequence, Union, cast
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
-from sklearn.utils import check_random_state
 from sklearn.utils.validation import _num_samples, indexable
 
 from mapie.utils import (
     _check_alpha,
-    _check_n_jobs,
-    _check_verbose,
     check_is_fitted,
     check_valid_ltt_params_index,
 )
@@ -81,36 +78,6 @@ class MultiLabelClassificationController:
         Array of parameters (thresholds λ) to consider for controlling the risk.
         Defaults to np.arange(0, 1, 0.01). Length is used to set
         `n_predict_params`.
-
-
-    n_jobs: Optional[int]
-        Number of jobs for parallel processing using joblib
-        via the "locky" backend.
-        For this moment, parallel processing is disabled.
-        If `-1` all CPUs are used.
-        If `1` is given, no parallel computing code is used at all,
-        which is useful for debugging.
-        For n_jobs below `-1`, `(n_cpus + 1 + n_jobs)` are used.
-        "None" is a marker for `unset` that will be interpreted as `n_jobs=1`
-        (sequential execution).
-
-        By default `None`.
-
-    random_state: Optional[Union[int, RandomState]]
-        Pseudo random number generator state used for random uniform sampling
-        to evaluate quantiles and prediction sets.
-        Pass an int for reproducible output across multiple function calls.
-
-        By default `1`.
-
-    verbose : int, optional
-        The verbosity level, used with joblib for parallel processing.
-        For the moment, parallel processing is disabled.
-        The frequency of the messages increases with the verbosity level.
-        If it more than `10`, all iterations are reported.
-        Above `50`, the output is sent to stdout.
-
-        By default `0`.
 
     Attributes
     ----------
@@ -213,9 +180,6 @@ class MultiLabelClassificationController:
         confidence_level: Optional[float] = None,
         rcps_bound: Optional[Union[str, None]] = None,
         predict_params: ArrayLike = np.arange(0, 1, 0.01),
-        n_jobs: Optional[int] = None,
-        random_state: Optional[Union[int, np.random.RandomState]] = None,
-        verbose: int = 0,
     ) -> None:
         self._predict_function = predict_function
         self._risk_name = risk
@@ -244,11 +208,6 @@ class MultiLabelClassificationController:
         self.predict_params = np.asarray(predict_params)
         self.n_predict_params = len(self.predict_params)
 
-        self.n_jobs = n_jobs
-        self.random_state = random_state
-        self.verbose = verbose
-        self._check_parameters()
-
         self._is_fitted = False
 
     @property
@@ -265,19 +224,6 @@ class MultiLabelClassificationController:
             )
 
         return self.risk_choice_map[risk]
-
-    def _check_parameters(self) -> None:
-        """
-        Check n_jobs, verbose, and random_states.
-
-        Raises
-        ------
-        ValueError
-            If parameters are not valid.
-        """
-        _check_n_jobs(self.n_jobs)
-        _check_verbose(self.verbose)
-        check_random_state(self.random_state)
 
     def _check_method(self) -> None:
         """

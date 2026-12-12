@@ -34,7 +34,6 @@ Params = TypedDict(
     {
         "method": str,
         "rcps_bound": Optional[str],
-        "random_state": Optional[int],
         "risk": str,
     },
 )
@@ -52,7 +51,6 @@ STRATEGIES = {
         Params(
             method="crc",
             rcps_bound=None,
-            random_state=random_state,
             risk="recall",
         ),
     ),
@@ -60,7 +58,6 @@ STRATEGIES = {
         Params(
             method="rcps",
             rcps_bound="wsr",
-            random_state=random_state,
             risk="recall",
         ),
     ),
@@ -68,7 +65,6 @@ STRATEGIES = {
         Params(
             method="rcps",
             rcps_bound="hoeffding",
-            random_state=random_state,
             risk="recall",
         ),
     ),
@@ -76,7 +72,6 @@ STRATEGIES = {
         Params(
             method="rcps",
             rcps_bound="bernstein",
-            random_state=random_state,
             risk="recall",
         ),
     ),
@@ -84,7 +79,6 @@ STRATEGIES = {
         Params(
             method="ltt",
             rcps_bound=None,
-            random_state=random_state,
             risk="precision",
         ),
     ),
@@ -229,10 +223,25 @@ def test_initialized() -> None:
     MultiLabelClassificationController(predict_function=toy_predict_function)
 
 
+@pytest.mark.parametrize(
+    "removed_param",
+    [{"n_jobs": 1}, {"random_state": 42}, {"verbose": 1}],
+)
+def test_removed_unused_parameters_raise_type_error(
+    removed_param: dict[str, Any],
+) -> None:
+    """Test that removed unused parameters raise TypeError."""
+    with pytest.raises(TypeError):
+        MultiLabelClassificationController(
+            predict_function=toy_predict_function,
+            **removed_param,
+        )
+
+
 def test_valid_method() -> None:
     """Test that valid methods raise no errors."""
     mapie_clf = MultiLabelClassificationController(
-        predict_function=toy_predict_function, random_state=random_state
+        predict_function=toy_predict_function
     )
     mapie_clf.calibrate(X_toy, y_toy)
     check_is_fitted(mapie_clf)
@@ -244,7 +253,6 @@ def test_valid_metric_method(strategy: str) -> None:
     args = STRATEGIES[strategy][0]
     mapie_clf = MultiLabelClassificationController(
         predict_function=toy_predict_function,
-        random_state=random_state,
         risk=args["risk"],
         confidence_level=0.9,
     )
@@ -257,7 +265,6 @@ def test_valid_bound(bound: str) -> None:
     """Test that valid methods raise no errors."""
     mapie_clf = MultiLabelClassificationController(
         predict_function=toy_predict_function,
-        random_state=random_state,
         method="rcps",
         rcps_bound=bound,
         confidence_level=0.9,
@@ -279,7 +286,6 @@ def test_predict_output_shape(
         predict_function=multilabel_predict_function,
         method=args["method"],
         risk=args["risk"],
-        random_state=args["random_state"],
         target_level=target_level,
         confidence_level=confidence_level,
         rcps_bound=args["rcps_bound"],
@@ -301,7 +307,6 @@ def test_results_for_same_alpha(strategy: str) -> None:
         predict_function=multilabel_predict_function,
         method=args["method"],
         risk=args["risk"],
-        random_state=args["random_state"],
         target_level=[0.9, 0.9],
         confidence_level=0.9,
         rcps_bound=args["rcps_bound"],
@@ -323,7 +328,6 @@ def test_results_for_partial_calibrate(strategy: str) -> None:
         predict_function=multilabel_predict_function,
         method=args["method"],
         risk=args["risk"],
-        random_state=args["random_state"],
         target_level=[0.9, 0.9],
         confidence_level=0.9,
         rcps_bound=args["rcps_bound"],
@@ -335,7 +339,6 @@ def test_results_for_partial_calibrate(strategy: str) -> None:
         predict_function=multilabel_predict_function,
         method=args["method"],
         risk=args["risk"],
-        random_state=args["random_state"],
         target_level=[0.9, 0.9],
         confidence_level=0.9,
         rcps_bound=args["rcps_bound"],
@@ -351,7 +354,7 @@ def test_results_for_partial_calibrate(strategy: str) -> None:
 def test_predict_before_calibrate() -> None:
     """Test that an error is raised when predict is called before calibrate."""
     mapie_clf = MultiLabelClassificationController(
-        predict_function=toy_predict_function, random_state=random_state
+        predict_function=toy_predict_function
     )
     with pytest.raises(
         ValueError,
@@ -363,7 +366,7 @@ def test_predict_before_calibrate() -> None:
 def test_predict_before_compute_best_predict_param() -> None:
     """Test that an error is raised when predict is called before compute_best_predict_param."""
     mapie_clf = MultiLabelClassificationController(
-        predict_function=toy_predict_function, random_state=random_state
+        predict_function=toy_predict_function
     )
     mapie_clf.compute_risks(X_toy, y_toy)
     with pytest.raises(
@@ -382,7 +385,6 @@ def test_results_for_alpha_as_float_and_arraylike(strategy: str, alpha: Any) -> 
         predict_function=multilabel_predict_function,
         method=args["method"],
         risk=args["risk"],
-        random_state=args["random_state"],
         target_level=alpha[0],
         confidence_level=0.1,
         rcps_bound=args["rcps_bound"],
@@ -394,7 +396,6 @@ def test_results_for_alpha_as_float_and_arraylike(strategy: str, alpha: Any) -> 
         predict_function=multilabel_predict_function,
         method=args["method"],
         risk=args["risk"],
-        random_state=args["random_state"],
         target_level=alpha[1],
         confidence_level=0.1,
         rcps_bound=args["rcps_bound"],
@@ -406,7 +407,6 @@ def test_results_for_alpha_as_float_and_arraylike(strategy: str, alpha: Any) -> 
         predict_function=multilabel_predict_function,
         method=args["method"],
         risk=args["risk"],
-        random_state=args["random_state"],
         target_level=alpha,
         confidence_level=0.1,
         rcps_bound=args["rcps_bound"],
@@ -416,38 +416,6 @@ def test_results_for_alpha_as_float_and_arraylike(strategy: str, alpha: Any) -> 
 
     np.testing.assert_allclose(y_ps_float1[:, :, 0], y_ps_array[:, :, 0])
     np.testing.assert_allclose(y_ps_float2[:, :, 0], y_ps_array[:, :, 1])
-
-
-@pytest.mark.parametrize("strategy", [*STRATEGIES])
-def test_results_single_and_multi_jobs(strategy: str) -> None:
-    """
-    Test that _MapieClassifier gives equal predictions
-    regardless of number of parallel jobs.
-    """
-    args = STRATEGIES[strategy][0]
-    mapie_clf_single = MultiLabelClassificationController(
-        predict_function=multilabel_predict_function,
-        n_jobs=1,
-        risk=args["risk"],
-        random_state=args["random_state"],
-        target_level=0.8,
-        confidence_level=0.1,
-        rcps_bound=args["rcps_bound"],
-    )
-    mapie_clf_multi = MultiLabelClassificationController(
-        predict_function=multilabel_predict_function,
-        n_jobs=-1,
-        risk=args["risk"],
-        random_state=args["random_state"],
-        target_level=0.8,
-        confidence_level=0.1,
-        rcps_bound=args["rcps_bound"],
-    )
-    mapie_clf_single.calibrate(X, y)
-    mapie_clf_multi.calibrate(X, y)
-    y_ps_single = mapie_clf_single.predict(X)
-    y_ps_multi = mapie_clf_multi.predict(X)
-    np.testing.assert_allclose(y_ps_single, y_ps_multi)
 
 
 @pytest.mark.parametrize(
@@ -467,7 +435,6 @@ def test_valid_prediction(target_level: Any, confidence_level: Any, bound: Any) 
     mapie_clf = MultiLabelClassificationController(
         predict_function=toy_predict_function,
         method="rcps",
-        random_state=random_state,
         target_level=target_level,
         confidence_level=confidence_level,
         rcps_bound=bound,
@@ -499,7 +466,6 @@ def test_array_output_model(
         predict_function=model.predict_proba,
         method=args["method"],
         risk=args["risk"],
-        random_state=random_state,
         target_level=target_level,
         confidence_level=confidence_level,
         rcps_bound=bound if args["method"] == "rcps" else args["rcps_bound"],
@@ -510,7 +476,7 @@ def test_array_output_model(
 
 def test_reinit_new_fit():
     mapie_clf = MultiLabelClassificationController(
-        predict_function=toy_predict_function, random_state=random_state
+        predict_function=toy_predict_function
     )
     mapie_clf.calibrate(X_toy, y_toy)
     mapie_clf.calibrate(X_toy, y_toy)
@@ -523,7 +489,6 @@ def test_method_error_in_init(method: str) -> None:
     with pytest.raises(ValueError, match=r".*Invalid method.*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             method=method,
         )
 
@@ -531,7 +496,7 @@ def test_method_error_in_init(method: str) -> None:
 def test_method_error_if_no_label_fit() -> None:
     """Test error for wrong method"""
     mapie_clf = MultiLabelClassificationController(
-        predict_function=multilabel_predict_function, random_state=random_state
+        predict_function=multilabel_predict_function
     )
     with pytest.raises(ValueError, match=r".*Invalid y.*"):
         mapie_clf.calibrate(X_no_label, y_no_label)
@@ -540,9 +505,7 @@ def test_method_error_if_no_label_fit() -> None:
 def test_method_error_if_no_label_compute_risks() -> None:
     """Test error for wrong method"""
     clf = MultiOutputClassifier(LogisticRegression()).fit(X_no_label, y_no_label)
-    mapie_clf = MultiLabelClassificationController(
-        predict_function=clf.predict_proba, random_state=random_state
-    )
+    mapie_clf = MultiLabelClassificationController(predict_function=clf.predict_proba)
     with pytest.raises(ValueError, match=r".*Invalid y.*"):
         mapie_clf.compute_risks(X_no_label, y_no_label)
 
@@ -553,7 +516,6 @@ def test_bound_error(bound: str) -> None:
     with pytest.raises(ValueError, match=r".*bound must be in.*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             method="rcps",
             rcps_bound=bound,
             confidence_level=0.9,
@@ -566,7 +528,6 @@ def test_metric_error_in_init(risk: str) -> None:
     with pytest.raises(ValueError, match=r".*risk must be one of:*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             risk=risk,
         )
 
@@ -576,7 +537,6 @@ def test_error_rcps_confidence_level_null() -> None:
     with pytest.raises(ValueError, match=r".*confidence_level cannot be `None`*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             method="rcps",
             confidence_level=None,
         )
@@ -587,7 +547,6 @@ def test_error_ltt_confidence_level_null() -> None:
     with pytest.raises(ValueError, match=r".*confidence_level cannot be `None`*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             risk="precision",
             confidence_level=None,
         )
@@ -599,7 +558,6 @@ def test_error_confidence_level_wrong_value(confidence_level: Any) -> None:
     with pytest.raises(ValueError, match=r".*confidence_level must be*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             method="rcps",
             confidence_level=confidence_level,
         )
@@ -611,7 +569,6 @@ def test_error_confidence_level_wrong_value_ltt(confidence_level: Any) -> None:
     with pytest.raises(ValueError, match=r".*confidence_level must be*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             risk="precision",
             confidence_level=confidence_level,
         )
@@ -622,7 +579,6 @@ def test_bound_none_crc() -> None:
     with pytest.warns(UserWarning, match=r"WARNING: you are using crc*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             method="crc",
             rcps_bound="wsr",
         )
@@ -633,7 +589,6 @@ def test_bound_none_ltt() -> None:
     with pytest.warns(UserWarning, match=r"WARNING: you are using ltt*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             risk="precision",
             confidence_level=0.9,
             rcps_bound="wsr",
@@ -645,7 +600,6 @@ def test_confidence_level_none_crc() -> None:
     with pytest.warns(UserWarning, match=r"WARNING: you are using method 'crc'*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             method="crc",
             confidence_level=0.9,
         )
@@ -660,7 +614,6 @@ def test_error_confidence_level_wrong_type(confidence_level: Any) -> None:
     with pytest.raises(ValueError, match=r".*confidence_level must be a float*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             method="rcps",
             confidence_level=confidence_level,
         )
@@ -674,7 +627,6 @@ def test_error_confidence_level_wrong_type_ltt(confidence_level: Any) -> None:
     with pytest.raises(ValueError, match=r".*confidence_level must be a float*"):
         MultiLabelClassificationController(
             predict_function=toy_predict_function,
-            random_state=random_state,
             risk="precision",
             confidence_level=confidence_level,
         )
@@ -683,9 +635,7 @@ def test_error_confidence_level_wrong_type_ltt(confidence_level: Any) -> None:
 def test_error_compute_risks_different_size() -> None:
     """Test error for compute_risks with different size"""
     clf = MultiOutputClassifier(LogisticRegression()).fit(X_toy, y_toy)
-    mapie_clf = MultiLabelClassificationController(
-        predict_function=clf.predict_proba, random_state=random_state
-    )
+    mapie_clf = MultiLabelClassificationController(predict_function=clf.predict_proba)
     mapie_clf.compute_risks(X_toy, y_toy)
     with pytest.raises(ValueError, match=r".*features, but*"):
         mapie_clf.compute_risks(X, y)
@@ -722,7 +672,6 @@ def test_pipeline_compatibility(strategy: str) -> None:
         predict_function=pipe.predict_proba,
         method=args["method"],
         risk=args["risk"],
-        random_state=random_state,
         confidence_level=0.9,
         rcps_bound=args["rcps_bound"],
     )
@@ -732,17 +681,13 @@ def test_pipeline_compatibility(strategy: str) -> None:
 
 
 def test_compute_risks_first_time():
-    mclf = MultiLabelClassificationController(
-        predict_function=toy_predict_function, random_state=random_state
-    )
+    mclf = MultiLabelClassificationController(predict_function=toy_predict_function)
     assert mclf._check_compute_risks_first_call()
 
 
 def test_compute_risks_second_time():
     clf = MultiOutputClassifier(LogisticRegression()).fit(X, y)
-    mclf = MultiLabelClassificationController(
-        predict_function=clf.predict_proba, random_state=random_state
-    )
+    mclf = MultiLabelClassificationController(predict_function=clf.predict_proba)
     mclf.compute_risks(X, y)
     assert not mclf._check_compute_risks_first_call()
 
@@ -757,7 +702,6 @@ def test_toy_dataset_predictions(strategy: str) -> None:
         predict_function=toy_predict_function,
         method=args["method"],
         risk=args["risk"],
-        random_state=random_state,
         target_level=0.8,
         confidence_level=0.9,
         rcps_bound=args["rcps_bound"],
