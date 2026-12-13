@@ -96,7 +96,11 @@ def check_regression_conformity_score(
         )
 
 
-def check_target(conformity_score: BaseClassificationScore, y: ArrayLike) -> None:
+def check_target(
+    conformity_score: BaseClassificationScore,
+    y: ArrayLike,
+    n_classes: Optional[int] = None,
+) -> None:
     """
     Check that if the type of target is binary,
     (then the method have to be `"lac"`), or multi-class.
@@ -109,6 +113,12 @@ def check_target(conformity_score: BaseClassificationScore, y: ArrayLike) -> Non
     y: NDArray of shape (n_samples,)
         Training labels.
 
+    n_classes: Optional[int], default=None
+        Total number of classes of the underlying classification task (e.g.,
+        from ``estimator.classes_`` in ``prefit`` mode). When provided and
+        greater than 2, a subset with only 1 or 2 observed labels is still
+        treated as multiclass.
+
     Raises
     ------
     ValueError
@@ -116,9 +126,10 @@ def check_target(conformity_score: BaseClassificationScore, y: ArrayLike) -> Non
         or `"score"` or if type of target is not multi-class.
     """
     check_classification_targets(y)
-    if type_of_target(y) == "binary" and not isinstance(
-        conformity_score, LACConformityScore
-    ):
+    is_binary = type_of_target(y) == "binary" and (
+        n_classes is None or n_classes == 2
+    )
+    if is_binary and not isinstance(conformity_score, LACConformityScore):
         raise ValueError(
             "Invalid conformity score for binary target. The only valid score is 'lac'."
         )
