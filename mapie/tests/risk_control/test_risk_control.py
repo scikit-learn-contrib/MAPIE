@@ -382,3 +382,20 @@ def test_abstention_rate_binary_risk(y_pred) -> None:
 
     assert n == len(y_pred)
     assert value == 1 / 3
+
+
+@pytest.mark.parametrize(
+    "n_obs, n_losses, alpha",
+    [(100, 4, 0.1), (200, 12, 0.1), (200, 30, 0.2)],
+)
+def test_hb_p_value_is_not_inflated_by_rounding_in_r_hat(n_obs, n_losses, alpha):
+    # A higher-is-better risk is computed as 1 - score, which here is slightly
+    # above n_losses / n_obs.
+    r_hat = 1 - (n_obs - n_losses) / n_obs
+    assert n_obs * r_hat > n_losses
+
+    p_value = compute_hoeffding_bentkus_p_value(
+        np.array([r_hat]), n_obs, alpha, binary=True
+    )
+
+    np.testing.assert_allclose(p_value, binom.cdf(n_losses, n_obs, alpha))

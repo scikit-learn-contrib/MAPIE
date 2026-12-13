@@ -962,8 +962,10 @@ def test_functional_multi_risk_vs_twice_mono_risk():
     assert len(bcc_multi.valid_predict_params) > 1
     assert bcc_multi.best_predict_param is not None
 
-    # check that multi-risk valid parameters set is the intersection of mono-risk ones
-    assert np.isclose(
+    # The multiple testing correction applies to the max of the p-values over risks,
+    # so multi-risk calibration can be stricter than the intersection of mono-risk
+    # ones, but never looser.
+    assert np.isin(
         bcc_multi.valid_predict_params,
         np.intersect1d(valid_predict_params_mono[0], valid_predict_params_mono[1]),
     ).all()
