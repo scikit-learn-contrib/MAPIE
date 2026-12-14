@@ -682,6 +682,24 @@ def test_correction_is_conformal_order_statistic(
     np.testing.assert_array_equal(y_pis[0, :, 0], [low, up])
 
 
+@pytest.mark.parametrize(
+    "n_calib, confidence_level, symmetry",
+    [(5, 5 / 6, True), (9, 0.8, False), (19, 0.9, False), (57, 56 / 58, False)],
+)
+def test_maximum_confidence_level(
+    n_calib: int, confidence_level: float, symmetry: bool
+) -> None:
+    X_calib = np.zeros((n_calib, 1))
+    y_calib = np.linspace(-1, 2, n_calib)
+    zero = DummyRegressor(strategy="constant", constant=0.0).fit(X_calib, y_calib)
+    cqr = ConformalizedQuantileRegressor(
+        [zero, zero, zero], confidence_level=confidence_level, prefit=True
+    ).conformalize(X_calib, y_calib)
+
+    _, intervals = cqr.predict_interval(X_calib[:1], symmetric_correction=symmetry)
+    np.testing.assert_array_equal(intervals[0, :, 0], [-2 if symmetry else -1, 2])
+
+
 @pytest.mark.parametrize("estimator", ESTIMATOR)
 def test_pipeline_compatibility(estimator: RegressorMixin) -> None:
     """Check that MAPIE works on pipeline based on pandas dataframes"""
