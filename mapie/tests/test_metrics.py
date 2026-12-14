@@ -6,6 +6,7 @@ from typing import Union
 
 import numpy as np
 import pytest
+from scipy.stats import norm
 from numpy.random import RandomState
 from numpy.typing import ArrayLike, NDArray
 from typing_extensions import TypedDict
@@ -670,6 +671,35 @@ def test_kolmogorov_smirnov_statistic() -> None:
     y_score = generator.uniform(size=100)
     ks_stat = kolmogorov_smirnov_statistic(y_true, y_score)
     np.testing.assert_allclose(ks_stat, 5.607741, atol=1e-6)
+
+
+@pytest.mark.parametrize("cdf", [kuiper_cdf, kolmogorov_smirnov_cdf])
+def test_brownian_cdf_endpoints(cdf) -> None:
+    assert cdf(0.0) == 0.0
+    assert cdf(np.inf) == 1.0
+
+
+def test_brownian_cdf_switch() -> None:
+    # Spectral series evaluated with 80 decimal digits at x = 2.
+    for x in (np.nextafter(2.0, 0.0), 2.0):
+        assert kolmogorov_smirnov_cdf(x) == pytest.approx(0.9089994761536338, abs=1e-14)
+        assert kuiper_cdf(x) == pytest.approx(0.8185056606058126, abs=1e-14)
+
+
+@pytest.mark.parametrize("n", [64, 100])
+def test_brownian_small_p_values(n: int) -> None:
+    y_true = np.ones(n)
+    y_score = np.full(n, 0.5)
+    # Above 7, all terms after the first are negligible in double precision.
+    ks = kolmogorov_smirnov_statistic(y_true, y_score)
+    ku = kuiper_statistic(y_true, y_score)
+    assert min(ks, ku) > 7
+    np.testing.assert_allclose(
+        kolmogorov_smirnov_p_value(y_true, y_score), 4 * norm.sf(ks), rtol=1e-12, atol=0
+    )
+    np.testing.assert_allclose(
+        kuiper_p_value(y_true, y_score), 8 * norm.sf(ku), rtol=1e-12, atol=0
+    )
 
 
 def test_kolmogorov_smirnov_cdf() -> None:
