@@ -177,3 +177,26 @@ def test_get_last_included_proba_shape(k_lambda, include_last_label):
     assert y_p_p_c.shape == (len(X), len(np.unique(y)), len(thresholds))
     assert y_p_i_l.shape == (len(X), 1, len(thresholds))
     assert y_p_p_i_l.shape == (len(X), 1, len(thresholds))
+
+
+@pytest.mark.parametrize("penalty, threshold", [(0.5, 1.9), (0.1, 1.16)])
+def test_randomized_raps_matches_calibration_score(penalty, threshold):
+    score = RAPSConformityScore()
+    score.k_star = np.array([2])
+    score.lambda_star = penalty
+    score.quantiles_ = np.array([threshold])
+    score.random_state = random_state
+    probabilities = np.array([0.4, 0.25, 0.2, 0.15])
+
+    prediction_sets = score.get_prediction_sets(
+        y_pred_proba=probabilities[None, :, None],
+        conformity_scores=np.zeros(1),
+        alpha_np=np.array([0.05]),
+        cv="prefit",
+        include_last_label="randomized",
+    )
+
+    # The fourth label incurs two penalties, but only its probability is randomized.
+    u = np.random.RandomState(random_state).uniform()
+    last_score = 1 + 2 * penalty - u * probabilities[-1]
+    assert prediction_sets[0, -1, 0] == (last_score <= threshold)
