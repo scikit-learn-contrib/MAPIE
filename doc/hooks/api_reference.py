@@ -203,7 +203,7 @@ These estimators require the optional `conditional` dependency:
 ```bash
 pip install "mapie[conditional]"
 ```
-
+""",
         ),
         ApiPage(
             "conformity-scores",
