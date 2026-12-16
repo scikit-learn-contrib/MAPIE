@@ -203,13 +203,6 @@ These estimators require the optional `conditional` dependency:
 ```bash
 pip install "mapie[conditional]"
 ```
-
-See [Theory](../content/conformal-prediction/conditional-guarantees.md) and the
-runnable
-[regression](../generated/regression/2-advanced-analysis/plot_conditional_conformal_regression_groups.md)
-and
-[classification](../generated/classification/2-advanced-analysis/plot_conditional_conformal_classification_groups.md)
-examples.
 """,
         ),
         ApiPage(
