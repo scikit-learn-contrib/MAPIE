@@ -144,8 +144,15 @@ jobs:
           cache-dependency-path: pyproject.toml
       - name: Upgrade pip
         run: python -m pip install --upgrade pip
+      - name: Install BLAS for native builds
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libopenblas-dev
       - name: Install project with development extras
-        run: python -m pip install -e '.[dev]'
+        run: |
+          # CVXPY 1.9.1 requires sparsediffpy 0.3.0, which uses cmake.minimum-version.
+          echo 'scikit-build-core<1' > "$RUNNER_TEMP/build-constraints.txt"
+          python -m pip install --build-constraint "$RUNNER_TEMP/build-constraints.txt" -e '.[dev]'
       - name: Upgrade core scientific dependencies
         run: python -m pip install --upgrade numpy scikit-learn scipy
       - name: Canary test and coverage with pytest
