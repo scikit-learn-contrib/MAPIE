@@ -410,25 +410,18 @@ def coverage_width_based(
 
     High Eta (Large Positive Value):
 
-    When eta is a high positive value, it will strongly
-    emphasize the contribution of (1-Mean Width Score). This means that the
-    algorithm will prioritize reducing the average width of the prediction
-    intervals (Mean Width Score) over achieving a high coverage probability
-    (Coverage score). The exponential term np.exp(-eta*(Coverage score -
-    (1-alpha))**2) will have a sharp decline as Coverage score deviates
-    from (1-alpha). So, achieving a high Coverage score becomes less important
-    compared to minimizing Mean Width Score.
-    The impact will be narrower prediction intervals on average, which may
-    result in more precise but less conservative predictions.
+    When eta is a high positive value, the exponential term
+    np.exp(-eta*(Coverage score - (1-alpha))**2) will have a sharp decline
+    as Coverage score deviates from (1-alpha). This means that achieving
+    a Coverage score close to (1-alpha) becomes more important than
+    minimizing Mean Width Score: intervals that miss the target coverage get
+    a score close to 0, however narrow they are.
 
     Low Eta (Small Positive Value):
 
-    When eta is a low positive value, it will still
-    prioritize reducing the average width of the prediction intervals
-    (Mean Width Score) but with less emphasis compared to higher
-    eta values.
-    The exponential term will be less steep, meaning that deviations of
-    Coverage score from (1-alpha) will have a moderate impact.
+    When eta is a low positive value, the exponential term will be less
+    steep, meaning that deviations of Coverage score from (1-alpha) will
+    have a moderate impact and the Mean Width Score weighs more in the score.
     You'll get a balance between prediction precision and coverage, but the
     exact balance will depend on the specific value of eta.
 
@@ -436,15 +429,11 @@ def coverage_width_based(
 
     When eta is negative, it will have a different effect on the formula.
     Negative values of eta will cause the exponential term
-    np.exp(-eta*(Coverage score - (1-alpha))**2) to become larger as
-    Coverage score deviates from (1-alpha). This means that
-    a negative eta prioritizes achieving a high coverage probability
-    (Coverage score) over minimizing Mean Width Score.
-    In this case, the algorithm will aim to produce wider prediction intervals
-    to ensure a higher likelihood of capturing the true values within those
-    intervals, even if it sacrifices precision.
-    Negative eta values might be used in scenarios where avoiding errors or
-    outliers is critical.
+    np.exp(-eta*(Coverage score - (1-alpha))**2) to become larger than 1
+    and to grow as Coverage score deviates from (1-alpha), in either
+    direction. This means that a negative eta rewards intervals that miss
+    the target coverage, including intervals that undercover, so it should
+    not be used to evaluate prediction intervals.
 
     Null Eta (Eta = 0):
 

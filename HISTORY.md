@@ -10,6 +10,8 @@
 - Add educational notebooks on classification
 - Update project's description in readme
 - Fix Ames Housing dataset load
+- Fix the description of the effect of `eta` in the `coverage_width_based`
+  docstring (issue #1075)
 
 ## 1.6.0 (2026-10-19)
 
