@@ -354,8 +354,10 @@ class APSConformityScore(NaiveConformityScore):
 
             When set to `True` or `False`, it may result in a coverage
             higher than `1 - alpha` (because contrary to the "randomized"
-            setting, none of these methods create empty prediction sets). See
-            [1] and [2] for more details.
+            setting, per-fold sets are never empty; note that with
+            `agg_scores="crossval"`, cross-fold voting can still yield an empty
+            set when folds disagree on the top label). See [1] and [2] for more
+            details.
 
             By default `True`.
 
@@ -399,7 +401,7 @@ class APSConformityScore(NaiveConformityScore):
                 y_pred_proba - y_pred_proba_last, -EPSILON
             )
         else:
-            y_pred_included = np.less_equal(y_pred_proba - y_pred_proba_last, EPSILON)
+            y_pred_included = np.less(y_pred_proba - y_pred_proba_last, -EPSILON)
         # remove last label randomly
         if include_last_label == "randomized":
             y_pred_included = self._add_random_tie_breaking(
