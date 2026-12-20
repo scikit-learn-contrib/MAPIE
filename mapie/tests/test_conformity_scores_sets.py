@@ -177,3 +177,52 @@ def test_get_last_included_proba_shape(k_lambda, include_last_label):
     assert y_p_p_c.shape == (len(X), len(np.unique(y)), len(thresholds))
     assert y_p_i_l.shape == (len(X), 1, len(thresholds))
     assert y_p_p_i_l.shape == (len(X), 1, len(thresholds))
+
+
+class TestAPSCrossvalPredictionSets:
+    def test_unanimous_top_class_is_included(self) -> None:
+        winners = [0] * 6
+        y_pred_proba = (0.05 + 0.85 * np.eye(3)[winners]).T[None, :, :]
+        prediction_sets = APSConformityScore().get_sets(
+            np.zeros((1, 1)),
+            np.array([0.5]),
+            y_pred_proba,
+            cv=3,
+            conformity_scores=np.linspace(0.2, 0.7, 6),
+            agg_scores="crossval",
+            include_last_label=True,
+        )
+        np.testing.assert_array_equal(
+            prediction_sets.ravel(), np.array([True, False, False])
+        )
+
+    def test_cross_conformal_aps_crossval_coverage(self) -> None:
+        from sklearn.model_selection import train_test_split
+
+        from mapie.classification import CrossConformalClassifier
+        from mapie.metrics.classification import classification_coverage_score
+
+        X_cls, y_cls = make_classification(
+            n_samples=600,
+            n_features=8,
+            n_informative=5,
+            n_classes=4,
+            random_state=42,
+        )
+        X_train, X_test, y_train, y_test = train_test_split(
+            X_cls, y_cls, test_size=0.3, random_state=42
+        )
+        clf = CrossConformalClassifier(
+            estimator=LogisticRegression(max_iter=500),
+            confidence_level=0.9,
+            conformity_score="aps",
+            cv=5,
+            random_state=42,
+        ).fit_conformalize(X_train, y_train)
+        _, y_ps = clf.predict_set(
+            X_test,
+            agg_scores="crossval",
+            conformity_score_params={"include_last_label": True},
+        )
+        assert int((y_ps[:, :, 0].sum(axis=1) == 0).sum()) == 0
+        assert classification_coverage_score(y_test, y_ps)[0] >= 0.9
