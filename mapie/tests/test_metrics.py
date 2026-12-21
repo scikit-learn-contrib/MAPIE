@@ -2,6 +2,7 @@
 Testing for metrics module.
 """
 
+from itertools import permutations
 from typing import Union
 
 import numpy as np
@@ -307,6 +308,26 @@ def test_ece_scores() -> None:
     """
     scr = expected_calibration_error(y_true, y_scores)
     assert np.round(scr, 4) == 0.5363
+
+
+def test_ece_array_split_permutation_invariance() -> None:
+    correctness = np.array([0, 1, 0, 1])
+    cases = [
+        # Two equal-sized, score-ordered bins.
+        (np.array([0.1, 0.9, 0.2, 0.8]), 0.15),
+        # The tied boundary scores stay in the same bin.
+        (np.array([0.2, 0.6, 0.6, 0.9]), 0.125),
+    ]
+    for scores, expected in cases:
+        for permutation in permutations(range(len(scores))):
+            indices = list(permutation)
+            result = expected_calibration_error(
+                correctness[indices],
+                scores[indices],
+                num_bins=2,
+                split_strategy="array split",
+            )
+            np.testing.assert_allclose(result, expected)
 
 
 def test_ece_classwise_basic() -> None:
