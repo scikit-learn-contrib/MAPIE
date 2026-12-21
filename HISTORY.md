@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Make the `array split` calibration binning strategy independent of input row
+  order. (issue #1082)
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
