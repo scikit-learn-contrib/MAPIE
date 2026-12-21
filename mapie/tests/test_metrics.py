@@ -311,20 +311,33 @@ def test_ece_scores() -> None:
 
 
 def test_ece_array_split_permutation_invariance() -> None:
-    correctness = np.array([0, 1, 0, 1])
     cases = [
-        # Two equal-sized, score-ordered bins.
-        (np.array([0.1, 0.9, 0.2, 0.8]), 0.15),
-        # The tied boundary scores stay in the same bin.
-        (np.array([0.2, 0.6, 0.6, 0.9]), 0.125),
+        # Two score-ordered bins with distinct scores.
+        (np.array([0, 1, 0, 1]), np.array([0.1, 0.9, 0.2, 0.8]), 2, 0.15),
+        # Two bins with tied boundary scores.
+        (np.array([0, 1, 0, 1]), np.array([0.2, 0.6, 0.6, 0.9]), 2, 0.125),
+        # Three bins with distinct scores.
+        (
+            np.array([0, 1, 0, 1, 1, 0]),
+            np.array([0.1, 0.8, 0.2, 0.9, 0.4, 0.7]),
+            3,
+            7 / 60,
+        ),
+        # Three bins with ties at both internal boundaries.
+        (
+            np.array([0, 1, 0, 1, 1, 0]),
+            np.array([0.1, 0.2, 0.2, 0.6, 0.6, 0.9]),
+            3,
+            11 / 30,
+        ),
     ]
-    for scores, expected in cases:
+    for correctness, scores, num_bins, expected in cases:
         for permutation in permutations(range(len(scores))):
             indices = list(permutation)
             result = expected_calibration_error(
                 correctness[indices],
                 scores[indices],
-                num_bins=2,
+                num_bins=num_bins,
                 split_strategy="array split",
             )
             np.testing.assert_allclose(result, expected)
