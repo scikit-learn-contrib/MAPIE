@@ -10,6 +10,7 @@
 - Add educational notebooks on classification
 - Update project's description in readme
 - Fix Ames Housing dataset load
+- Remove dead example links from the conditional conformal prediction API page (issue #1055).
 
 ## 1.6.0 (2026-10-19)
 
