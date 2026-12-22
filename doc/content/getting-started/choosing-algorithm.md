@@ -38,6 +38,7 @@ model is already fitted.
 | Regression with bootstrap resampling | `JackknifeAfterBootstrapRegressor` |
 | Quantile-regression model | `ConformalizedQuantileRegressor` |
 | Ordered observations with gradually available labels | `TimeSeriesRegressor` |
+| Regression where test features are shifted from the conformalization features (covariate shift) | `CovariateShiftSplitConformalRegressor` |
 | Coverage required across user-defined feature groups | `ConditionalSplitConformalRegressor` or `ConditionalSplitConformalClassifier` |
 
 ### Split or Cross Conformal?
