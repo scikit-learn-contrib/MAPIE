@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Stop clipping the adaptive confidence level in `TimeSeriesRegressor` ACI
+  updates, which pulled long-run coverage below target.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
