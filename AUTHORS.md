@@ -70,6 +70,7 @@
 * Wei Liu (@WeiLiuu)
 * Mohamed Tamer (@MohamedO6) <mohammed.tamer06@gmail.com>
 * Ayaan Goel <goel30july@gmail.com>
+* Tomohiro Iida (@suirindo)
 
 
 To be continued ...
