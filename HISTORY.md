@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Avoid negative or inaccurate small p-values in the Kolmogorov-Smirnov
+  and Kuiper calibration tests.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
