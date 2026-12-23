@@ -9,6 +9,9 @@
 - Update CI : sonarqube is only run when merging to master
 - Fix `control_fwer` rejecting a `FWERBonferroniCorrection` instance and
   silently accepting invalid p-values (non-1D, NaN, or outside [0, 1]).
+- Fix `Subsample` and `BlockBootstrap` silently accepting non-positive
+  `n_resamplings`, and `BlockBootstrap` raising `ZeroDivisionError` instead
+  of `ValueError` for `length=0` or `n_blocks=0`.
 - Add educational notebooks on classification
 - Update project's description in readme
 - Fix Ames Housing dataset load
