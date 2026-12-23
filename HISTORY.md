@@ -2,15 +2,19 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Count observations on prediction interval endpoints as covered when updating
+  the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
 - Update CI : sonarqube is only run when merging to master
-- Add educational notebooks on classification
-- Update project's description in readme
-- Fix Ames Housing dataset load
 - Fix `Subsample` and `BlockBootstrap` silently accepting non-positive
   `n_resamplings`, and `BlockBootstrap` raising `ZeroDivisionError` instead
   of `ValueError` for `length=0` or `n_blocks=0`.
+- Add educational notebooks on classification
+- Update project's description in readme
+- Fix Ames Housing dataset load
+- Allow calling `run` several times on `PValuePermutationTest` and
+  `SequentialMonteCarloTest`.
 
 ## 1.6.0 (2026-10-19)
 
