@@ -68,5 +68,8 @@
 * Théodore Rezel <theodore.rezel@capgemini.com>
 * Aryan R. Ganjoo (@AryanRG)
 * Wei Liu (@WeiLiuu)
+* Mohamed Tamer (@MohamedO6) <mohammed.tamer06@gmail.com>
+* Ayaan Goel <goel30july@gmail.com>
+
 
 To be continued ...
