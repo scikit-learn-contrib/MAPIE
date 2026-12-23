@@ -2,14 +2,18 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Count observations on prediction interval endpoints as covered when updating
+  the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
 - Update CI : sonarqube is only run when merging to master
+- Fix `control_fwer` rejecting a `FWERBonferroniCorrection` instance and
+  silently accepting invalid p-values (non-1D, NaN, or outside [0, 1]).
 - Add educational notebooks on classification
 - Update project's description in readme
 - Fix Ames Housing dataset load
-- Fix `control_fwer` rejecting a `FWERBonferroniCorrection` instance and
-  silently accepting invalid p-values (non-1D, NaN, or outside [0, 1]).
+- Allow calling `run` several times on `PValuePermutationTest` and
+  `SequentialMonteCarloTest`.
 
 ## 1.6.0 (2026-10-19)
 
