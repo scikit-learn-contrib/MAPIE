@@ -528,6 +528,8 @@ def regression_mwi_score(
     (https://doi.org/10.1198/016214506000001437) (Section 6.2)
     """
 
+    y_true = cast(NDArray, column_or_1d(y_true))
+
     # Undo any possible quantile crossing
     y_pred_low = np.minimum(y_pis[:, 0, 0], y_pis[:, 1, 0])
     y_pred_up = np.maximum(y_pis[:, 0, 0], y_pis[:, 1, 0])
