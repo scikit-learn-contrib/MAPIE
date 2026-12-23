@@ -32,10 +32,10 @@ Please describe the tests that you ran to verify your changes. Provide instructi
 - [ ] Unit tests pass successfully: `make tests`
 - [ ] Coverage is 100%: `make coverage`
 - [ ] When updating documentation: doc builds successfully and without warnings: `make doc`
-- [ ] When updating documentation: code examples in doc run successfully: `make doctest`
 
 ## Contribution Documentation
-- [ ] I have updated the [HISTORY.md](https://github.com/scikit-learn-contrib/MAPIE/blob/master/HISTORY.md) and [AUTHORS.md](https://github.com/scikit-learn-contrib/MAPIE/blob/master/AUTHORS.md) files
+- [ ] I have updated [HISTORY.md](https://github.com/scikit-learn-contrib/MAPIE/blob/master/HISTORY.md)
+- [ ] I have updated [AUTHORS.md](https://github.com/scikit-learn-contrib/MAPIE/blob/master/AUTHORS.md) _(optional)_
 
 ## LLM Usage
 - [ ] I used a Large Language Model (LLM) for this contribution.
