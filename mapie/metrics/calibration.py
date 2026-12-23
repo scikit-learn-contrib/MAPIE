@@ -47,7 +47,13 @@ def _get_binning_groups(
     else:
         bin_groups = np.array_split(y_score, num_bins)
         bins = np.sort(
-            np.array([bin_group.max() for bin_group in bin_groups[:-1]] + [np.inf])
+            np.array(
+                [
+                    bin_group.max() if bin_group.size > 0 else np.inf
+                    for bin_group in bin_groups[:-1]
+                ]
+                + [np.inf]
+            )
         )
     return cast(NDArray, bins)
 

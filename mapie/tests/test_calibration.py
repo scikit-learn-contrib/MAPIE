@@ -1417,3 +1417,70 @@ def test_va_calibrator_p0_p1_output_inductive_multiclass() -> None:
     assert isinstance(p0_p1, list)
     # Should have C*(C-1)/2 = 3 pairs for 3 classes
     assert len(p0_p1) == 3
+
+
+class TestArraySplitSparseBins:
+    def test_get_binning_groups_sparse_pads_with_inf(self) -> None:
+        bins = _get_binning_groups(
+            np.array([0.8, 0.2, 0.5]), num_bins=5, strategy="array split"
+        )
+        np.testing.assert_allclose(bins, np.array([0.2, 0.5, 0.8, np.inf, np.inf]))
+
+    @pytest.mark.parametrize("num_bins", [1, 5, 50])
+    def test_expected_calibration_error_sparse_singleton(self, num_bins: int) -> None:
+        ece = expected_calibration_error(
+            np.array([1]),
+            np.array([0.75]),
+            num_bins=num_bins,
+            split_strategy="array split",
+        )
+        assert ece == pytest.approx(0.25)
+
+    @pytest.mark.parametrize("num_bins", [5, 50])
+    def test_expected_calibration_error_sparse_ties_and_unsorted(
+        self, num_bins: int
+    ) -> None:
+        ece_ties = expected_calibration_error(
+            np.array([1, 0, 1]),
+            np.array([0.5, 0.5, 0.8]),
+            num_bins=num_bins,
+            split_strategy="array split",
+        )
+        assert ece_ties == pytest.approx(0.2 / 3)
+
+        ece_distinct = expected_calibration_error(
+            np.array([1, 0, 1]),
+            np.array([0.9, 0.2, 0.5]),
+            num_bins=num_bins,
+            split_strategy="array split",
+        )
+        assert ece_distinct == pytest.approx((0.1 + 0.2 + 0.5) / 3)
+
+    def test_expected_calibration_error_classwise_sparse(self) -> None:
+        y_scores_cw = np.array([[0.75, 0.25], [0.2, 0.8]])
+        class_labels = np.array([0, 1])
+        ece = expected_calibration_error(
+            np.array([1, 1]),
+            y_scores_cw,
+            num_bins=50,
+            split_strategy="array split",
+            classwise=True,
+            class_labels=class_labels,
+        )
+        assert ece == pytest.approx(0.225)
+
+    def test_top_label_ece_sparse_predicted_label_group(self) -> None:
+        y_true_tl = np.array([0] * 54 + [1])
+        y_scores_tl = np.zeros((55, 2))
+        y_scores_tl[:54, 0] = 0.8
+        y_scores_tl[:54, 1] = 0.2
+        y_scores_tl[54, 0] = 0.25
+        y_scores_tl[54, 1] = 0.75
+
+        ece = top_label_ece(
+            y_true_tl,
+            y_scores_tl,
+            num_bins=50,
+            split_strategy="array split",
+        )
+        assert ece == pytest.approx((0.2 + 0.25) / 2)
