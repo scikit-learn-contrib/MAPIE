@@ -184,6 +184,22 @@ def test_ltt_procedure_n_obs_negative() -> None:
     assert valid_index == [[]]
 
 
+def test_ltt_procedure_undefined_risk() -> None:
+    """
+    An undefined risk (NaN r_hat, no effective observations, e.g. precision
+    with no predicted positives) must yield p=1 and an invalid lambda,
+    rather than passing a NaN p-value to control_fwer.
+    """
+    r_hat = np.array([[0.0, np.nan]])
+    n_obs = np.array([[100, 0]])
+    alpha_np = np.array([[0.1]])
+    valid_index, p_values = ltt_procedure(
+        r_hat, alpha_np, 0.1, n_obs, True, fwer_method="bonferroni"
+    )
+    assert valid_index == [[0]]
+    assert p_values[1, 0] == 1.0
+
+
 def test_ltt_multi_risk() -> None:
     """Test _ltt_procedure for multi risk scenario"""
     assert ltt_procedure(
