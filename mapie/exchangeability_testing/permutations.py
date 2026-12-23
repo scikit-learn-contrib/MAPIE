@@ -118,7 +118,8 @@ class PermutationTest(ABC):
         if num_permutations < 1:
             raise ValueError("num_permutations must be greater than or equal to 1.")
         self.test_level = test_level
-        self.mapie_estimator = self._prepare_estimator(mapie_estimator)
+        self._initial_estimator = self._prepare_estimator(mapie_estimator)
+        self.mapie_estimator = self._initial_estimator
         self.task = task
         self.rng = np.random.RandomState(random_state)
         self.num_permutations = num_permutations
@@ -224,6 +225,9 @@ class PermutationTest(ABC):
         NDArray
             Non-conformity scores associated with ``(X, y)``.
         """
+
+        # Start from the initial estimator, so that `run` can be called again.
+        self.mapie_estimator = self._prepare_estimator(self._initial_estimator)
 
         if self.task is None:
             self.task = self._infer_task(y)

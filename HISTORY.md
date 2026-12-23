@@ -10,6 +10,8 @@
 - Add educational notebooks on classification
 - Update project's description in readme
 - Fix Ames Housing dataset load
+- Allow calling `run` several times on `PValuePermutationTest` and
+  `SequentialMonteCarloTest`.
 
 ## 1.6.0 (2026-10-19)
 
