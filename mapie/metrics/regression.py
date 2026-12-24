@@ -539,7 +539,10 @@ def regression_mwi_score(
         _check_array_nan(array)
         _check_array_inf(array)
 
-    width = np.sum(y_pred_up) - np.sum(y_pred_low)  # type: ignore
+    # Subtract before summing to avoid cancellation at large offsets.
+    # Widen signed integers so the width can exceed the endpoint dtype.
+    dtype = np.int64 if y_pred_up.dtype.kind == "i" else None
+    width = np.sum(np.subtract(y_pred_up, y_pred_low, dtype=dtype))
     error_above: float = np.sum((y_true - y_pred_up)[y_true > y_pred_up])
     error_below: float = np.sum((y_pred_low - y_true)[y_true < y_pred_low])
     total_error = error_above + error_below
