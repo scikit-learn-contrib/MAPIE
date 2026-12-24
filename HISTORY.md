@@ -6,6 +6,8 @@
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
+- Add `method="spci"` to `TimeSeriesRegressor` (Sequential Predictive Conformal Inference,
+  Xu & Xie 2023): intervals from a quantile regression forest of the residuals.
 - Update CI : sonarqube is only run when merging to master
 - Fix `control_fwer` rejecting a `FWERBonferroniCorrection` instance and
   silently accepting invalid p-values (non-1D, NaN, or outside [0, 1]).
