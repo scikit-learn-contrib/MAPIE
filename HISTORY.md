@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Fix `train_conformalize_test_split` to accept SciPy sparse matrices as `X`. The
+  size check used `len(X)`, which raises `TypeError` for sparse matrices. (issue #1002)
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
