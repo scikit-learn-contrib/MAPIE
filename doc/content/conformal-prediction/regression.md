@@ -200,6 +200,29 @@ electricity demand.
 
 ---
 
+## 11. Weighted Split Conformal under Covariate Shift
+
+Under **covariate shift**, the test features follow a distribution $\tilde{P}_X$ that differs from the distribution $P_X$ of the calibration features, while $P_{Y \mid X}$ is unchanged. Tibshirani et al. (2019) [^3] weight each calibration residual by the likelihood ratio $w(x) = d\tilde{P}_X(x) / dP_X(x)$:
+
+$$
+\hat{C}_{n, \alpha}^{\text{weighted}}(x) = \hat{\mu}(x) \pm Q_{1-\alpha}\left(\sum_{i=1}^{n} p_i(x) \delta_{R_i} + p_{n+1}(x) \delta_{+\infty}\right)
+$$
+
+where $R_i = |Y_i - \hat{\mu}(X_i)|$ are the calibration residuals, $\delta_r$ is a point mass at $r$, and
+
+$$
+p_i(x) = \frac{w(X_i)}{\sum_{j=1}^{n} w(X_j) + w(x)}, \qquad p_{n+1}(x) = \frac{w(x)}{\sum_{j=1}^{n} w(X_j) + w(x)}
+$$
+
+This is implemented by `CovariateShiftSplitConformalRegressor`. Key features:
+
+- With the true likelihood ratio, which only needs to be known up to a constant, the coverage on the test distribution is $\geq 1-\alpha$.
+- When the ratio is estimated, for example with a classifier trained to separate calibration features from test features, the coverage is approximate.
+- Test points with a large $w(x)$ get wider intervals. The interval is infinite when $p_{n+1}(x) > \alpha$.
+- With a constant $w$, the method is the split method.
+
+---
+
 ## Key Takeaways
 
 | Feature | Recommendation |
@@ -209,6 +232,7 @@ electricity demand.
 | Conservative estimates | **Jackknife-minmax** / **CV-minmax** |
 | Heteroscedastic data | **CQR** |
 | Time series | **EnbPI** |
+| Covariate shift | **Weighted split** |
 
 ### Method Comparison
 
@@ -225,6 +249,7 @@ electricity demand.
 | **Jackknife-aB+** | $\geq 1-2\alpha$ | $\gtrsim 1-\alpha$ | $K$ | $K \times n_{\text{test}}$ |
 | **CQR** | $\geq 1-\alpha$ | $\gtrsim 1-\alpha$ | 3 | $3 \times n_{\text{test}}$ |
 | **EnbPI** | $\geq 1-\alpha$ (asymptotic) | $\gtrsim 1-\alpha$ | $K$ | $K \times n_{\text{test}}$ |
+| **Weighted split** | $\geq 1-\alpha$ (true $w$) | $\simeq 1-\alpha$ | 1 | $n_{\text{test}}$ |
 
 ---
 
@@ -232,3 +257,4 @@ electricity demand.
 
 [^1]: Rina Foygel Barber, Emmanuel J. Candès, Aaditya Ramdas, and Ryan J. Tibshirani. "Predictive inference with the jackknife+." *Ann. Statist.*, 49(1):486–507, (2021).
 [^2]: Kim, Byol, Chen Xu, and Rina Barber. "Predictive inference is free with the jackknife+-after-bootstrap." *NeurIPS* 33 (2020): 4138-4149.
+[^3]: Ryan J. Tibshirani, Rina Foygel Barber, Emmanuel J. Candès, and Aaditya Ramdas. "Conformal prediction under covariate shift." *NeurIPS* 32 (2019).

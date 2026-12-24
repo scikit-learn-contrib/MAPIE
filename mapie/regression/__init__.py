@@ -8,10 +8,12 @@ from .regression import (
     JackknifeAfterBootstrapRegressor,
 )
 from .time_series_regression import TimeSeriesRegressor
+from .covariate_shift_regression import CovariateShiftSplitConformalRegressor
 
 __all__ = [
     "TimeSeriesRegressor",
     "SplitConformalRegressor",
+    "CovariateShiftSplitConformalRegressor",
     "CrossConformalRegressor",
     "JackknifeAfterBootstrapRegressor",
     "ConformalizedQuantileRegressor",
