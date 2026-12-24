@@ -322,8 +322,8 @@ class TimeSeriesRegressor(_MapieRegressor):
             for alpha_ix, alpha_0 in enumerate(alpha_np):
                 alpha_t = self.current_alpha[alpha_0]
 
-                is_lower_bounded = y_row > y_pred_bounds[:, 0, alpha_ix]
-                is_upper_bounded = y_row < y_pred_bounds[:, 1, alpha_ix]
+                is_lower_bounded = y_row >= y_pred_bounds[:, 0, alpha_ix]
+                is_upper_bounded = y_row <= y_pred_bounds[:, 1, alpha_ix]
                 is_not_bounded = not (is_lower_bounded and is_upper_bounded)
 
                 new_alpha_t = alpha_t + gamma * (alpha_0 - is_not_bounded)
