@@ -260,7 +260,9 @@ class FWERFixedSequenceTesting(FWERProcedure):
 def control_fwer(
     p_values: NDArray,
     delta: float,
-    fwer_method: Union[FWER_METHODS, FWERProcedure] = "bonferroni_holm",
+    fwer_method: Union[
+        FWER_METHODS, FWERProcedure, FWERBonferroniCorrection
+    ] = "bonferroni_holm",
 ) -> NDArray:
     """
     Apply a Family-Wise Error Rate (FWER) control procedure.
@@ -309,10 +311,14 @@ def control_fwer(
 
     if n_lambdas == 0:
         raise ValueError("p_values must be non-empty.")
+    if p_values.ndim != 1:
+        raise ValueError("p_values must be a 1D array.")
+    if not np.all(np.isfinite(p_values)) or np.any((p_values < 0) | (p_values > 1)):
+        raise ValueError("p_values must contain values in [0, 1].")
     if not (0 < delta <= 1):
         raise ValueError("delta must be in (0, 1].")
 
-    if isinstance(fwer_method, FWERProcedure):
+    if isinstance(fwer_method, (FWERProcedure, FWERBonferroniCorrection)):
         procedure: Union[FWERProcedure, FWERBonferroniCorrection] = fwer_method
     elif fwer_method == "bonferroni":
         procedure = FWERBonferroniCorrection()

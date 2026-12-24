@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import partial
 from typing import Any, cast
 
 import numpy as np
@@ -233,6 +234,25 @@ class TestPValuePermutationTest:
         assert returned_test is test
         assert isinstance(test.is_exchangeable, bool)
         assert estimator_copy._is_fitted is True
+
+    @pytest.mark.parametrize("prefit", [True, False])
+    @pytest.mark.parametrize(
+        "test_class",
+        [PValuePermutationTest, partial(SequentialMonteCarloTest, "binomial")],
+    )
+    def test_run_twice(self, toy_exchangeability_data, test_class, prefit) -> None:
+        """The second run gives the same scores as a new test."""
+        X, y = toy_exchangeability_data
+        model = LinearRegression().fit(X, y)
+        estimator = SplitConformalRegressor(model, prefit=prefit)
+        test = test_class(mapie_estimator=estimator, num_permutations=10)
+
+        test.run(X, y)
+        scores = test.mapie_estimator.conformity_scores
+        test.run(X[::-1], y[::-1])
+        test.run(X, y)
+
+        np.testing.assert_array_equal(test.mapie_estimator.conformity_scores, scores)
 
     def test_infer_task_from_estimator_and_target_type(
         self,
