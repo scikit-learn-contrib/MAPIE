@@ -25,7 +25,7 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder
 from typing_extensions import TypedDict
 
-from mapie.classification import _MapieClassifier
+from mapie.classification import SplitConformalClassifier, _MapieClassifier
 from mapie.conformity_scores import (
     APSConformityScore,
     BaseClassificationScore,
@@ -595,6 +595,34 @@ class Float32OuputModel:
 def test_initialized() -> None:
     """Test that initialization does not crash."""
     _MapieClassifier()
+
+
+@pytest.mark.parametrize("conformity_score", ["lac", "aps"])
+@pytest.mark.parametrize("n_calib", [5, 98])
+def test_prediction_set_at_maximum_confidence(
+    conformity_score: str, n_calib: int
+) -> None:
+    X_calib = np.zeros((n_calib, 1))
+    y_calib = np.arange(n_calib) % 3
+    model = DummyClassifier(strategy="prior").fit(X_toy, y_toy)
+    classifier = SplitConformalClassifier(
+        model,
+        confidence_level=n_calib / (n_calib + 1),
+        conformity_score=conformity_score,
+        random_state=random_state,
+    ).conformalize(X_calib, y_calib)
+
+    _, sets = classifier.predict_set(X_calib[:1])
+    np.testing.assert_array_equal(sets[0, :, 0], [True, True, True])
+
+
+def test_prediction_set_above_maximum_confidence() -> None:
+    model = DummyClassifier(strategy="prior").fit(X_toy, y_toy)
+    classifier = SplitConformalClassifier(
+        model, confidence_level=[5 / 6, 0.84]
+    ).conformalize(X_toy[2:7], y_toy[2:7])
+    with pytest.raises(ValueError, match="too low"):
+        classifier.predict_set(X_toy[:1])
 
 
 @pytest.mark.parametrize("cv", ["prefit"])
