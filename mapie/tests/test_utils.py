@@ -1155,6 +1155,23 @@ def test_check_cv_same_split_random_state_instance(cv: BaseCrossValidator) -> No
         np.testing.assert_allclose(train_indices_1[i], train_indices_2[i])
 
 
+@pytest.mark.parametrize(
+    "cv",
+    [
+        -1,
+        "prefit",
+        KFold(n_splits=5),
+        KFold(n_splits=5, shuffle=True, random_state=0),
+        KFold(n_splits=5, shuffle=True, random_state=np.random.RandomState(0)),
+    ],
+)
+def test_check_cv_keeps_unused_random_state(cv: Any) -> None:
+    """Test that nothing is drawn from random_state when cv does not need it."""
+    random_state = np.random.RandomState(1)
+    _check_cv(cv, random_state=random_state)
+    assert random_state.randint(1000) == np.random.RandomState(1).randint(1000)
+
+
 def test_check_cv_splitter_random_state_instance_reproducible() -> None:
     """
     Test that a splitter seeded with a RandomState gives the same splits for
