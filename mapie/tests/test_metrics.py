@@ -710,7 +710,23 @@ def test_kuiper_statistic() -> None:
     y_true = generator.choice([0, 1], size=100)
     y_score = generator.uniform(size=100)
     ku_stat = kuiper_statistic(y_true, y_score)
-    np.testing.assert_allclose(ku_stat, 5.354395, atol=1e-6)
+    np.testing.assert_allclose(ku_stat, 5.607741, atol=1e-6)
+
+
+@pytest.mark.parametrize(
+    "y_true, y_score, expected_range",
+    [
+        (np.array([1, 0]), np.array([0.2, 0.4]), 0.4),
+        (np.array([0, 1]), np.array([0.6, 0.8]), 0.3),
+        (np.array([0, 1]), np.array([0.2, 0.4]), 0.3),
+    ],
+)
+def test_kuiper_range_includes_origin(
+    y_true: NDArray, y_score: NDArray, expected_range: float
+) -> None:
+    np.testing.assert_allclose(
+        kuiper_statistic(y_true, y_score), expected_range / length_scale(y_score)
+    )
 
 
 def test_kuiper_cdf() -> None:
