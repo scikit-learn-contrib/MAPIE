@@ -4,6 +4,7 @@ import warnings
 from collections.abc import Iterable as IterableType
 from decimal import Decimal
 from math import isclose
+from numbers import Integral
 from typing import Any, Iterable, List, Optional, Tuple, Union, cast
 
 import numpy as np
@@ -307,6 +308,18 @@ def _fit_estimator(
     return estimator
 
 
+def _draw_seed(
+    random_state: Union[int, np.random.RandomState],
+) -> int:
+    """
+    Return an integer seed: `random_state` itself, or a draw from it if it is a
+    `RandomState`.
+    """
+    if isinstance(random_state, np.random.RandomState):
+        return random_state.randint(np.iinfo(np.int32).max)
+    return random_state
+
+
 def _check_cv(
     cv: Optional[Union[int, str, BaseCrossValidator, BaseShuffleSplit]] = None,
     test_size: Optional[Union[int, float]] = None,
@@ -355,26 +368,37 @@ def _check_cv(
         random_seeds = cast(list, np.random.get_state())[1]
         random_state = np.random.choice(random_seeds)
     if cv is None:
-        return KFold(n_splits=5, shuffle=True, random_state=random_state)
+        return KFold(n_splits=5, shuffle=True, random_state=_draw_seed(random_state))
     elif isinstance(cv, int):
         if cv == -1:
             return LeaveOneOut()
         elif cv >= 2:
-            return KFold(n_splits=cv, shuffle=True, random_state=random_state)
+            return KFold(
+                n_splits=cv, shuffle=True, random_state=_draw_seed(random_state)
+            )
         else:
             raise ValueError(
                 "Invalid cv argument. "
                 "Allowed integer values are -1 or int >= 2, "
                 "or a suitable BaseCrossValidator object"
             )
-    elif isinstance(cv, BaseCrossValidator):
-        return cv
-    elif isinstance(cv, BaseShuffleSplit):
+    elif isinstance(cv, (BaseCrossValidator, BaseShuffleSplit)):
+        # `cv.split` is called at fit and again at conformalization time, so a
+        # splitter without an integer seed would give different splits each time.
+        if getattr(cv, "shuffle", True) and not isinstance(
+            getattr(cv, "random_state", 0), Integral
+        ):
+            cv = copy.deepcopy(cv)
+            if isinstance(cv.random_state, np.random.RandomState):  # type: ignore
+                random_state = cv.random_state  # type: ignore
+            cv.random_state = _draw_seed(random_state)  # type: ignore
         return cv
     elif cv == "prefit":
         return cv
     elif cv == "split":
-        return ShuffleSplit(n_splits=1, test_size=test_size, random_state=random_state)
+        return ShuffleSplit(
+            n_splits=1, test_size=test_size, random_state=_draw_seed(random_state)
+        )
     else:
         raise ValueError(
             "Invalid cv argument. "

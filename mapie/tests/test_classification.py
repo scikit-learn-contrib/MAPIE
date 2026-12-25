@@ -21,11 +21,12 @@ from sklearn.model_selection import (
     ShuffleSplit,
     train_test_split,
 )
+from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder
 from typing_extensions import TypedDict
 
-from mapie.classification import _MapieClassifier
+from mapie.classification import CrossConformalClassifier, _MapieClassifier
 from mapie.conformity_scores import (
     APSConformityScore,
     BaseClassificationScore,
@@ -1707,3 +1708,18 @@ def test_sample_weight_as_top_level_kwarg_raises() -> None:
     mapie_clf = _MapieClassifier(estimator=clf, cv="prefit")
     with pytest.raises(TypeError, match="fit_params"):
         mapie_clf.fit(X_toy, y_toy, sample_weight=np.ones(len(X_toy)))
+
+
+def test_out_of_fold_conformity_scores_without_random_state() -> None:
+    """
+    Test that conformity scores are out-of-fold when no seed is given. The labels
+    alternate along a line, so a 1-NN model is right on its own training points
+    and wrong on a point that is left out.
+    """
+    X = np.arange(20).reshape(-1, 1)
+    y = np.arange(20) % 2
+    mapie_clf = CrossConformalClassifier(
+        KNeighborsClassifier(n_neighbors=1), cv=KFold(n_splits=20, shuffle=True)
+    )
+    scores = mapie_clf.fit_conformalize(X, y).conformity_scores
+    np.testing.assert_allclose(scores, 1)
