@@ -43,10 +43,12 @@ def classification_mean_width_score(y_pred_set: ArrayLike) -> NDArray:
     >>> print(classification_mean_width_score(y_pred_set))
     [2.  1.8]
     """
-    y_pred_set = np.asarray(y_pred_set, dtype=bool)
-    _check_array_nan(y_pred_set)
-    _check_array_inf(y_pred_set)
-    width = y_pred_set.sum(axis=1)
+    y_pred_set = np.asarray(y_pred_set)
+    # Casting to bool first would turn NaN and infinities into set members.
+    if np.issubdtype(y_pred_set.dtype, np.inexact):
+        _check_array_nan(y_pred_set)
+        _check_array_inf(y_pred_set)
+    width = y_pred_set.astype(bool, copy=False).sum(axis=1)
     mean_width = width.mean(axis=0)
     return cast(NDArray, mean_width)
 
