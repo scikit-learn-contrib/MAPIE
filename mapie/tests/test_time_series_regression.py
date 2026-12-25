@@ -529,3 +529,31 @@ def test_sample_weight_as_top_level_kwarg_raises() -> None:
     )
     with pytest.raises(TypeError, match="fit_params"):
         mapie_ts_reg.fit(X, y, sample_weight=np.ones(len(X)))
+
+
+@pytest.mark.parametrize("confidence_level", [0.975, 0.995])
+def test_aci_confidence_level_with_more_than_two_decimals(
+    confidence_level: float,
+) -> None:
+    mapie_ts_reg = TimeSeriesRegressor(
+        LinearRegression(),
+        method="aci",
+        cv=BlockBootstrap(n_resamplings=10, n_blocks=10, random_state=random_state),
+        agg_function="mean",
+    ).fit(X, y)
+
+    _, y_pis_level = mapie_ts_reg.predict(X[:3], confidence_level=confidence_level)
+    np.testing.assert_allclose(
+        list(mapie_ts_reg.current_alpha), [1 - confidence_level]
+    )
+    alpha_key = next(iter(mapie_ts_reg.current_alpha))
+    alpha_before = mapie_ts_reg.current_alpha[alpha_key]
+
+    mapie_ts_reg.adapt_conformal_inference(
+        X[:5], y[:5], gamma=0.05, confidence_level=confidence_level
+    )
+    assert len(mapie_ts_reg.current_alpha) == 1
+    assert mapie_ts_reg.current_alpha[alpha_key] != alpha_before
+
+    _, y_pis_other = mapie_ts_reg.predict(X[:3], confidence_level=0.98)
+    assert not np.allclose(y_pis_level, y_pis_other)
