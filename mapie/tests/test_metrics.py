@@ -285,6 +285,24 @@ def test_classification_mean_width_score_toydata() -> None:
     np.testing.assert_allclose(scr, [2.2, 1.8], rtol=1e-2, atol=1e-2)
 
 
+class TestClassificationMeanWidthNumericInputs:
+    def test_finite_values_are_counted_as_booleans(self) -> None:
+        result = classification_mean_width_score([[[2.0], [0.0]], [[1.0], [1.0]]])
+        np.testing.assert_array_equal(result, [1.5])
+
+    @pytest.mark.parametrize(
+        "prediction_set, message",
+        [
+            ([[[np.nan], [np.nan]]], "Array contains only NaN values"),
+            ([[[0], [np.inf]]], "Array contains infinite values"),
+            ([[[-np.inf], [1]]], "Array contains infinite values"),
+        ],
+    )
+    def test_invalid_values(self, prediction_set: ArrayLike, message: str) -> None:
+        with pytest.raises(ValueError, match=message):
+            classification_mean_width_score(prediction_set)
+
+
 def test_regression_mean_width_score_toydata() -> None:
     """Test regression_mean_width_score for toy data."""
     scr = regression_mean_width_score(intervals)
