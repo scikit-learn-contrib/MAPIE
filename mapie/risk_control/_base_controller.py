@@ -510,6 +510,8 @@ def ltt_procedure(
     p_values = p_values.max(
         axis=0
     )  # to handle multiple risks, take max over risks (no effect if mono risk)
+    # Set NaN p-value to 1, for undefined risk handling.
+    p_values = np.where(np.isnan(p_values), 1.0, p_values)
 
     # Fixed Sequence Testing (FST) only supports a single monotonic risk.
     # - If non-monotonic: raise warning.
