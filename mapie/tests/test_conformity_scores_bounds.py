@@ -610,3 +610,69 @@ def test_std_check_consistency_raises() -> None:
 
     with pytest.raises(ValueError, match="are not consistent"):
         score.check_consistency(y, y_pred, conformity_scores)
+
+
+class TestStdConformityScoreBaseBounds:
+    def test_sym_base_bounds_match_upper_conformal_quantile(self) -> None:
+        score = StdConformityScore(sym=True)
+        X = np.arange(3).reshape(-1, 1)
+        estimator: Any = DummyStdEstimator()
+        conformity_scores = np.tile(np.arange(1.0, 11.0), (3, 1))
+        alpha = np.array([0.1, 0.2])
+
+        y_pred, low, up = score.get_bounds(
+            X=X,
+            estimator=estimator,
+            conformity_scores=conformity_scores,
+            alpha_np=alpha,
+            ensemble=False,
+            method="base",
+        )
+
+        expected_radius = np.array([[5.0, 4.5]] * 3)
+        np.testing.assert_allclose(low, y_pred[:, None] - expected_radius)
+        np.testing.assert_allclose(up, y_pred[:, None] + expected_radius)
+
+    def test_sym_base_infinite_and_low_confidence_bounds(self) -> None:
+        score = StdConformityScore(sym=True)
+        X = np.arange(3).reshape(-1, 1)
+        estimator: Any = DummyStdEstimator()
+        conformity_scores = np.tile(np.arange(1.0, 11.0), (3, 1))
+        alpha = np.array([0.0, 0.95])
+
+        y_pred, low, up = score.get_bounds(
+            X=X,
+            estimator=estimator,
+            conformity_scores=conformity_scores,
+            alpha_np=alpha,
+            ensemble=False,
+            method="base",
+            allow_infinite_bounds=True,
+        )
+
+        assert np.isneginf(low[:, 0]).all()
+        assert np.isposinf(up[:, 0]).all()
+        np.testing.assert_allclose(low[:, 1], y_pred - 0.5)
+        np.testing.assert_allclose(up[:, 1], y_pred + 0.5)
+
+    def test_nonsym_base_bounds(self) -> None:
+        score = StdConformityScore(sym=False)
+        X = np.arange(3).reshape(-1, 1)
+        estimator: Any = DummyStdEstimator()
+        conformity_scores = np.tile(np.arange(-4.0, 6.0), (3, 1))
+        alpha = np.array([0.2, 0.0])
+
+        y_pred, low, up = score.get_bounds(
+            X=X,
+            estimator=estimator,
+            conformity_scores=conformity_scores,
+            alpha_np=alpha,
+            ensemble=False,
+            method="base",
+            allow_infinite_bounds=True,
+        )
+
+        np.testing.assert_allclose(low[:, 0], y_pred - 2.0)
+        np.testing.assert_allclose(up[:, 0], y_pred + 2.5)
+        assert np.isneginf(low[:, 1]).all()
+        assert np.isposinf(up[:, 1]).all()
