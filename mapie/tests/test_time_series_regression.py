@@ -543,9 +543,7 @@ def test_aci_confidence_level_with_more_than_two_decimals(
     ).fit(X, y)
 
     _, y_pis_level = mapie_ts_reg.predict(X[:3], confidence_level=confidence_level)
-    np.testing.assert_allclose(
-        list(mapie_ts_reg.current_alpha), [1 - confidence_level]
-    )
+    np.testing.assert_allclose(list(mapie_ts_reg.current_alpha), [1 - confidence_level])
     alpha_key = next(iter(mapie_ts_reg.current_alpha))
     alpha_before = mapie_ts_reg.current_alpha[alpha_key]
 
