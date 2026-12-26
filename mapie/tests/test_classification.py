@@ -16,8 +16,11 @@ from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import (
     GroupKFold,
+    GroupShuffleSplit,
     KFold,
     LeaveOneOut,
+    LeavePOut,
+    PredefinedSplit,
     ShuffleSplit,
     train_test_split,
 )
@@ -25,7 +28,7 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder
 from typing_extensions import TypedDict
 
-from mapie.classification import _MapieClassifier
+from mapie.classification import CrossConformalClassifier, _MapieClassifier
 from mapie.conformity_scores import (
     APSConformityScore,
     BaseClassificationScore,
@@ -1041,6 +1044,62 @@ def test_results_with_constant_groups(strategy: str) -> None:
     np.testing.assert_allclose(y_pred0, y_pred2)
     np.testing.assert_allclose(y_ps0, y_ps1)
     np.testing.assert_allclose(y_ps0, y_ps2)
+
+
+class TestHeldOutScores:
+    def test_training_only_rows(self) -> None:
+        X = np.arange(9).reshape(-1, 1)
+        y = np.array([1, 1, 0, 1, 1, 1, 0, 1, 1])
+        cv = PredefinedSplit(test_fold=[-1, 1, 0, -1, 1, 0, -1, 1, 0])
+        clf = CrossConformalClassifier(
+            estimator=DummyClassifier(strategy="prior"), cv=cv, confidence_level=0.5
+        ).fit_conformalize(X, y)
+
+        np.testing.assert_allclose(
+            clf.conformity_scores.ravel(), [2 / 6, 5 / 6, 2 / 6, 1 / 6, 2 / 6, 1 / 6]
+        )
+        _, sets = clf.predict_set(X[:1], agg_scores="crossval")
+        np.testing.assert_array_equal(sets[0, :, 0], [False, True])
+
+    def test_repeated_validation_rows(self) -> None:
+        X = np.arange(4).reshape(-1, 1)
+        y = np.array([0, 0, 1, 1])
+        clf = CrossConformalClassifier(
+            estimator=DummyClassifier(), cv=LeavePOut(2)
+        ).fit_conformalize(X, y)
+
+        np.testing.assert_allclose(
+            clf.conformity_scores.reshape(4, 3),
+            [[1, 0.5, 0.5]] * 2 + [[0.5, 0.5, 1]] * 2,
+        )
+
+    def test_repeated_shuffle_splits(self) -> None:
+        X = np.arange(24).reshape(-1, 1)
+        y = X[:, 0] % 3
+        groups = X[:, 0] // 3
+        weights = X[:, 0] + 1
+        cv = GroupShuffleSplit(n_splits=3, test_size=0.5, random_state=42)
+        splits = list(cv.split(X, y, groups))
+        held_out = np.concatenate([val for _, val in splits])
+
+        class CheckedScore(LACConformityScore):
+            def get_conformity_scores(self, y, y_pred, y_enc=None, **kwargs):
+                np.testing.assert_array_equal(kwargs["X"], X[held_out])
+                np.testing.assert_array_equal(kwargs["groups"], groups[held_out])
+                np.testing.assert_array_equal(
+                    kwargs["sample_weight"], weights[held_out]
+                )
+                return super().get_conformity_scores(y, y_pred, y_enc, **kwargs)
+
+        clf = CrossConformalClassifier(
+            estimator=DummyClassifier(), cv=cv, conformity_score=CheckedScore()
+        ).fit_conformalize(X, y, groups=groups, fit_params={"sample_weight": weights})
+
+        expected = []
+        for train, val in splits:
+            counts = np.bincount(y[train], weights=weights[train])
+            expected.extend(1 - counts[y[val]] / counts.sum())
+        np.testing.assert_allclose(clf.conformity_scores.ravel(), expected)
 
 
 def test_results_with_groups() -> None:
