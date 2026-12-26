@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Fix `StdConformityScore.get_bounds` using the wrong lower quantile for
+  symmetric intervals in split and non-plus cross conformal regression.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in

@@ -1711,3 +1711,82 @@ def test_std_conformity_score_signed_scores_raises_without_std() -> None:
 
     with pytest.raises(ValueError, match="y_std is required for StdConformityScore."):
         score.get_signed_conformity_scores(y, y_pred, y_std=None)
+
+
+class TestStdConformityScoreBaseMethods:
+    class _UnitStdRegressor(BaseEstimator, RegressorMixin):
+        def fit(self, X, y):
+            self.fitted_ = True
+            return self
+
+        def predict(self, X, return_std: bool = False):
+            y_pred = np.zeros(len(X), dtype=float)
+            if return_std:
+                return y_pred, np.ones(len(X), dtype=float)
+            return y_pred
+
+    def test_split_conformal_matches_absolute_with_unit_std(self) -> None:
+        X_cal = np.zeros((10, 1))
+        y_cal = np.arange(1.0, 11.0)
+        X_test = np.array([[0.0], [1.0]])
+        estimator = self._UnitStdRegressor().fit(X_cal, y_cal)
+
+        scr_std = SplitConformalRegressor(
+            estimator=estimator,
+            confidence_level=0.9,
+            conformity_score="std_normalized",
+            prefit=True,
+        ).conformalize(X_cal, y_cal)
+        scr_abs = SplitConformalRegressor(
+            estimator=estimator,
+            confidence_level=0.9,
+            conformity_score="absolute",
+            prefit=True,
+        ).conformalize(X_cal, y_cal)
+
+        y_pred_std, y_pis_std = scr_std.predict_interval(X_test)
+        y_pred_abs, y_pis_abs = scr_abs.predict_interval(X_test)
+
+        np.testing.assert_allclose(y_pred_std, y_pred_abs)
+        np.testing.assert_allclose(y_pis_std, y_pis_abs)
+        np.testing.assert_allclose(
+            y_pred_std - y_pis_std[:, 0, 0],
+            y_pis_std[:, 1, 0] - y_pred_std,
+        )
+
+    def test_split_conformal_allow_infinite_bounds(self) -> None:
+        X_cal = np.zeros((10, 1))
+        y_cal = np.arange(1.0, 11.0)
+        X_test = np.zeros((2, 1))
+        estimator = self._UnitStdRegressor().fit(X_cal, y_cal)
+
+        scr = SplitConformalRegressor(
+            estimator=estimator,
+            confidence_level=[1.0, 0.05],
+            conformity_score="std_normalized",
+            prefit=True,
+        ).conformalize(X_cal, y_cal)
+        y_pred, y_pis = scr.predict_interval(X_test, allow_infinite_bounds=True)
+
+        assert np.isneginf(y_pis[:, 0, 0]).all()
+        assert np.isposinf(y_pis[:, 1, 0]).all()
+        np.testing.assert_allclose(y_pis[:, 0, 1], y_pred - 1.0)
+        np.testing.assert_allclose(y_pis[:, 1, 1], y_pred + 1.0)
+
+    def test_cross_conformal_base_is_symmetric(self) -> None:
+        X_data = np.linspace(0.0, 1.0, 10).reshape(-1, 1)
+        y_data = np.array([1.0, 2.5, 0.5, 4.0, 3.0, 6.5, 5.0, 8.0, 7.5, 10.0])
+
+        ccr = CrossConformalRegressor(
+            estimator=DummyStdRegressor(std=0.5),
+            method="base",
+            cv=KFold(n_splits=5, shuffle=False),
+            confidence_level=0.9,
+            conformity_score="std_normalized",
+        ).fit_conformalize(X_data, y_data)
+        y_pred, y_pis = ccr.predict_interval(X_data[:3])
+
+        np.testing.assert_allclose(
+            y_pred - y_pis[:, 0, 0],
+            y_pis[:, 1, 0] - y_pred,
+        )
