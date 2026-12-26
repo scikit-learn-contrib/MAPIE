@@ -123,7 +123,7 @@ def train_conformalize_test_split(
         n_test = ceil(test_size * len(X))
     else:
         n_train = train_size
-        n_test = test_size
+        n_test = cast(int, test_size)
 
     X_train, X_conformalize_test, y_train, y_conformalize_test = train_test_split(
         X,
