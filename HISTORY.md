@@ -14,6 +14,9 @@
 - Fix Ames Housing dataset load
 - Allow calling `run` several times on `PValuePermutationTest` and
   `SequentialMonteCarloTest`.
+- Add `CovariateShiftSplitConformalRegressor`, the weighted split conformal
+  method of Tibshirani et al. (2019) for regression under covariate shift.
+  (issue #72)
 
 ## 1.6.0 (2026-10-19)
 
