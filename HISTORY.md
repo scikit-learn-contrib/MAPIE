@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Stop floating-point rounding from inflating Hoeffding-Bentkus p-values in risk
+  control when `n * r_hat` lands just above an integer.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in

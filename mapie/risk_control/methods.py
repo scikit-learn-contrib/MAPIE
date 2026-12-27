@@ -287,9 +287,10 @@ def compute_hoeffding_bentkus_p_value(
         )
     )
     factor = 1 if binary else np.e
-    bentkus_p_value = factor * binom.cdf(
-        np.ceil(n_obs_repeat * r_hat_repeat), n_obs_repeat, alpha_repeat
-    )
+    # r_hat is often a ratio k / n (or 1 - k / n), so n * r_hat can land just above
+    # the integer k. Round first so that ceil does not jump to k + 1.
+    n_losses = np.ceil(np.round(n_obs_repeat * r_hat_repeat, decimals=8))
+    bentkus_p_value = factor * binom.cdf(n_losses, n_obs_repeat, alpha_repeat)
     hb_p_value = np.where(
         bentkus_p_value > hoeffding_p_value, hoeffding_p_value, bentkus_p_value
     )
