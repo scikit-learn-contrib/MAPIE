@@ -14,7 +14,7 @@ from sklearn.utils.estimator_checks import check_estimator
 from typing_extensions import TypedDict
 
 from mapie.aggregation_functions import aggregate_all
-from mapie.conformity_scores import AbsoluteConformityScore
+from mapie.conformity_scores import AbsoluteConformityScore, GammaConformityScore
 from mapie.metrics.regression import regression_coverage_score
 from mapie.regression import TimeSeriesRegressor
 from mapie.subsample import BlockBootstrap
@@ -529,3 +529,121 @@ def test_sample_weight_as_top_level_kwarg_raises() -> None:
     )
     with pytest.raises(TypeError, match="fit_params"):
         mapie_ts_reg.fit(X, y, sample_weight=np.ones(len(X)))
+
+
+def _spci_data(n: int = 300):
+    rng = np.random.RandomState(0)
+    x = np.zeros(n)
+    for i in range(1, n):
+        x[i] = 0.7 * x[i - 1] + rng.normal()
+    X = np.column_stack([x[2:-1], x[1:-2], x[:-3]])
+    return X, x[3:]
+
+
+SPCI_PARAMS = {"window_size": 3, "n_estimators": 10, "min_samples_leaf": 5}
+
+
+def _spci_regressor(y_shift: bool = False, **kwargs: Any) -> TimeSeriesRegressor:
+    X, y = _spci_data()
+    params: dict[str, Any] = dict(
+        method="spci",
+        cv=BlockBootstrap(n_resamplings=10, n_blocks=5, random_state=0),
+        agg_function="mean",
+        random_state=0,
+        spci_params=SPCI_PARAMS,
+    )
+    params.update(kwargs)
+    return TimeSeriesRegressor(LinearRegression(), **params).fit(
+        X, np.abs(y) + 1 if y_shift else y
+    )
+
+
+class TestSPCI:
+    @staticmethod
+    def _intervals(mapie: TimeSeriesRegressor, X: NDArray) -> NDArray:
+        return mapie.predict(X[:5], confidence_level=0.9)[1]
+
+    def test_predict_shapes_and_order(self) -> None:
+        X, _ = _spci_data()
+        y_pred, y_pis = _spci_regressor().predict(
+            X[:7], confidence_level=[0.8, 0.9], ensemble=True
+        )
+        assert y_pred.shape == (7,)
+        assert y_pis.shape == (7, 2, 2)
+        assert np.all(y_pis[:, 0, :] <= y_pis[:, 1, :])
+
+    def test_intervals_change_only_after_update(self) -> None:
+        X, y = _spci_data()
+        mapie = _spci_regressor()
+        before = self._intervals(mapie, X)
+        np.testing.assert_array_equal(self._intervals(mapie, X), before)
+        with pytest.warns(UserWarning):
+            mapie.update(X[:2], y[:2])
+        assert not np.array_equal(self._intervals(mapie, X), before)
+
+    def test_refit_every_delays_the_refit(self) -> None:
+        X, y = _spci_data()
+        every_update = _spci_regressor()
+        every_second = _spci_regressor(
+            spci_params={**SPCI_PARAMS, "refit_every": 2},
+        )
+        for i in range(2):
+            self._intervals(every_update, X)
+            self._intervals(every_second, X)
+            with pytest.warns(UserWarning):
+                every_update.update(X[i : i + 1], y[i : i + 1])
+                every_second.update(X[i : i + 1], y[i : i + 1])
+            if i == 0:
+                assert not np.array_equal(
+                    self._intervals(every_update, X),
+                    self._intervals(every_second, X),
+                )
+        np.testing.assert_array_equal(
+            self._intervals(every_update, X), self._intervals(every_second, X)
+        )
+
+    def test_n_jobs_does_not_change_the_intervals(self) -> None:
+        X, _ = _spci_data()
+        np.testing.assert_array_equal(
+            self._intervals(_spci_regressor(), X),
+            self._intervals(_spci_regressor(n_jobs=2), X),
+        )
+
+    def test_fit_again_forgets_the_previous_residuals(self) -> None:
+        X, y = _spci_data()
+        params = {**SPCI_PARAMS, "refit_every": 5}
+        refitted = _spci_regressor(spci_params=params)
+        self._intervals(refitted, X)
+        refitted.fit(X * 3 + 1, y * 3 + 1)
+        fresh = _spci_regressor(spci_params=params).fit(X * 3 + 1, y * 3 + 1)
+        np.testing.assert_array_equal(
+            self._intervals(refitted, X), self._intervals(fresh, X)
+        )
+
+    @pytest.mark.parametrize(
+        "spci_params, message",
+        [
+            ({"refit_every": 0}, "refit_every"),
+            ({"bad": 1}, "Unknown spci_params"),
+        ],
+    )
+    def test_invalid_spci_params_raise_in_fit(
+        self, spci_params: dict, message: str
+    ) -> None:
+        with pytest.raises(ValueError, match=message):
+            _spci_regressor(spci_params=spci_params)
+
+    def test_window_larger_than_the_scores(self) -> None:
+        X, _ = _spci_data()
+        mapie = _spci_regressor(spci_params={"window_size": 1000})
+        with pytest.raises(ValueError, match="more conformity scores"):
+            mapie.predict(X[:2], confidence_level=0.9)
+
+    @pytest.mark.parametrize(
+        "conformity_score", [AbsoluteConformityScore(sym=True), GammaConformityScore()]
+    )
+    def test_requires_default_conformity_score(self, conformity_score: Any) -> None:
+        X, _ = _spci_data()
+        mapie = _spci_regressor(conformity_score=conformity_score, y_shift=True)
+        with pytest.raises(ValueError, match="requires the default conformity score"):
+            mapie.predict(X[:2], confidence_level=0.9)
