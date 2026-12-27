@@ -144,10 +144,6 @@ jobs:
           cache-dependency-path: pyproject.toml
       - name: Upgrade pip
         run: python -m pip install --upgrade pip
-      - name: Install BLAS for native builds
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libopenblas-dev
       - name: Install project with development extras
         run: |
           # CVXPY 1.9.1 requires sparsediffpy 0.3.0, which uses cmake.minimum-version.
