@@ -43,9 +43,9 @@ or later.
 !!! note "Coming from MAPIE 0.x?"
     Older tutorials may use `from mapie.regression import MapieRegressor`,
     which raises `ImportError: cannot import name 'MapieRegressor'` in MAPIE v1.
-    See the [v1 migration guide](v1-release-notes.md#regression-and-classification)
-    to choose the replacement class for your previous `cv` setting and update
-    the fit/predict workflow and `alpha` parameter (`confidence_level = 1 - alpha`).
+    See the [API reference](../../api/index.md) and the sections below for the
+    current classes, fit/predict workflow, and `confidence_level` parameter
+    (`confidence_level = 1 - alpha`).
 
 ## 2. Regression: Prediction Intervals
 
