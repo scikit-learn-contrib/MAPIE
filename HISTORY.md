@@ -6,6 +6,8 @@
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
   conformal classification and regression.
+- Accept numpy floating scalars (e.g. `np.float32`) as `confidence_level`/`alpha`
+  instead of rejecting them as invalid. (issue #1026)
 - Update CI : sonarqube is only run when merging to master
 - Fix `control_fwer` rejecting a `FWERBonferroniCorrection` instance and
   silently accepting invalid p-values (non-1D, NaN, or outside [0, 1]).
@@ -16,18 +18,6 @@
   `SequentialMonteCarloTest`.
 
 ## 1.6.0 (2026-10-19)
-
-### Features
-
-- Add `MultiClassificationLTTController` for risk control with multiclassification problems. 
-
-### Improvements and refactoring
-
-- Fix `AbsoluteQuantileRegressionScore` to raise a `ValueError` when
-  instantiated with `sym=False`. (issue #989)
-
-### Bug fixes
-
 - Fix `_compute_classification_quantile` to select the intended split-conformal
   order statistic. (issue #479)
 - Fix `OnlineMartingaleTest.compute_p_value` to put the smoothing term's `+1`
