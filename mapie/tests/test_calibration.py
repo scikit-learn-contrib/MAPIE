@@ -1,4 +1,5 @@
 from inspect import signature
+from itertools import permutations
 from typing import Any, Optional, Union
 
 import numpy as np
@@ -470,15 +471,15 @@ results_binning = {
         1,
     ],
     "array split": [
-        0.62689056,
+        0.16413419,
+        0.29534353,
+        0.40518559,
+        0.52721004,
+        0.61879477,
+        0.68998682,
         0.74743526,
-        0.87642114,
-        0.88321124,
-        0.8916548,
-        0.94083846,
-        0.94999075,
-        0.98759822,
-        0.99610621,
+        0.82999425,
+        0.89165480,
         np.inf,
     ],
 }
@@ -1417,3 +1418,13 @@ def test_va_calibrator_p0_p1_output_inductive_multiclass() -> None:
     assert isinstance(p0_p1, list)
     # Should have C*(C-1)/2 = 3 pairs for 3 classes
     assert len(p0_p1) == 3
+
+
+def test_array_split_ece_does_not_depend_on_row_order() -> None:
+    y_true = np.array([0, 1, 0, 1])
+    y_score = np.array([0.1, 0.9, 0.2, 0.8])
+    for order in map(list, permutations(range(4))):
+        result = expected_calibration_error(
+            y_true[order], y_score[order], num_bins=2, split_strategy="array split"
+        )
+        np.testing.assert_allclose(result, 0.15)
