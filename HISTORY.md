@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Fix `regression_mwi_score` to flatten `(n_samples, 1)` `y_true` inputs via
+  `column_or_1d`.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in

@@ -202,6 +202,10 @@ def test_regression_ytrue_invalid_shape() -> None:
             eta=30,
             confidence_level=0.9,
         )
+    with pytest.raises(ValueError):
+        regression_mwi_score(
+            np.tile(y_toy, 2).reshape(5, 2), intervals[:, :, :1], confidence_level=0.9
+        )
 
 
 def test_regression_valid_input_shape() -> None:
@@ -800,3 +804,20 @@ def test_regression_mwi_score() -> None:
 
     mwi_score = regression_mwi_score(y_true, y_pis, 1 - alpha)
     np.testing.assert_allclose(mwi_score, 82.25, rtol=1e-2)
+
+
+def test_regression_mwi_score_column_vector() -> None:
+    """Test that regression_mwi_score handles y_true of shape (n_samples, 1)."""
+    y_pis = np.array(
+        [[[5.0], [15.0]], [[15.0], [25.0]], [[12.0], [8.0]], [[-5.0], [0.0]]]
+    )
+    confidence_level = 0.9
+
+    y_true_const = np.array([10.0, 10.0, 10.0, 10.0])
+    score_const = regression_mwi_score(y_true_const[:, None], y_pis, confidence_level)
+    np.testing.assert_allclose(score_const, 82.25, rtol=1e-2)
+
+    y_true_varied = np.array([10.0, 12.0, 9.0, 5.0])
+    score_1d = regression_mwi_score(y_true_varied, y_pis, confidence_level)
+    score_2d = regression_mwi_score(y_true_varied[:, None], y_pis, confidence_level)
+    np.testing.assert_allclose(score_2d, score_1d)
