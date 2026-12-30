@@ -2,6 +2,9 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Fix `APSConformityScore.get_prediction_sets` to use strict exclusion for
+  `agg_scores="crossval"`, preventing boundary labels from being counted as
+  excluded (issue #1036).
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
