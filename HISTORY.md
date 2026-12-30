@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Stop rounding the confidence level to two decimals with `method="aci"` in
+  `TimeSeriesRegressor`, which gave a `KeyError` or intervals for another level.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in

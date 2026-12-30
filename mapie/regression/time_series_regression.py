@@ -228,7 +228,8 @@ class TimeSeriesRegressor(_MapieRegressor):
 
         if alpha is not None:
             alpha_np = cast(NDArray, _check_alpha(alpha))
-            alpha_np = np.round(alpha_np, 2)
+            # Only remove floating point noise, as the values are used as keys
+            alpha_np = np.round(alpha_np, 10)
             for ix, alpha_checked in enumerate(alpha_np):
                 alpha_np[ix] = self.current_alpha.setdefault(
                     alpha_checked, alpha_checked
@@ -307,7 +308,7 @@ class TimeSeriesRegressor(_MapieRegressor):
         alpha = self._transform_confidence_level_to_alpha_array(confidence_level)
         if alpha is None:
             alpha = np.array(list(self.current_alpha.keys()))
-        alpha_np = cast(NDArray, alpha)
+        alpha_np = np.round(cast(NDArray, alpha), 10)  # as in `_get_alpha`
 
         for x_row, y_row in zip(X, y):
             x = np.expand_dims(x_row, axis=0)
