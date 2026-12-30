@@ -206,3 +206,38 @@ def test_reproductibility_samples_BlockBootstrap(
     tests2 = [x[1] for x in list(cv2.split(X))]
     np.testing.assert_equal(trains1, trains2)
     np.testing.assert_equal(tests1, tests2)
+
+
+@pytest.mark.parametrize("n_resamplings", [0, -1, 2.5])
+def test_subsample_invalid_n_resamplings(n_resamplings) -> None:
+    X = np.arange(10)
+    cv = Subsample(n_resamplings=n_resamplings)
+    with pytest.raises(ValueError, match="n_resamplings"):
+        list(cv.split(X))
+    with pytest.raises(ValueError, match="n_resamplings"):
+        cv.get_n_splits()
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"n_resamplings": 0, "length": 2},
+        {"n_resamplings": -1, "length": 2},
+        {"length": 0},
+        {"length": -1},
+        {"length": 2.5},
+        {"n_blocks": 0},
+        {"n_blocks": -1},
+    ],
+)
+def test_block_bootstrap_invalid_parameters(kwargs) -> None:
+    X = np.arange(10)
+    cv = BlockBootstrap(**kwargs)
+    with pytest.raises(ValueError, match="positive integer"):
+        list(cv.split(X))
+
+
+def test_block_bootstrap_invalid_n_resamplings_get_n_splits() -> None:
+    cv = BlockBootstrap(n_resamplings=0, length=2)
+    with pytest.raises(ValueError, match="n_resamplings"):
+        cv.get_n_splits()
