@@ -1107,11 +1107,12 @@ def test_using_one_predict_parameter_into_fit_but_not_in_predict() -> None:
         mapie_fitted.predict(X_test)
 
 
-def test_predict_infinite_intervals() -> None:
+@pytest.mark.parametrize("method", METHODS)
+def test_predict_infinite_intervals(method: str) -> None:
     """
     Test that _MapieRegressor produces infinite bounds with alpha=0
     """
-    mapie_reg = _MapieRegressor().fit(X, y)
+    mapie_reg = _MapieRegressor(method=method).fit(X, y)
     _, y_pis = mapie_reg.predict(X, alpha=0.0, allow_infinite_bounds=True)
     np.testing.assert_allclose(y_pis[:, 0, 0], -np.inf)
     np.testing.assert_allclose(y_pis[:, 1, 0], np.inf)

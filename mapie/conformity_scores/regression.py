@@ -478,7 +478,10 @@ class BaseRegressionScore(BaseConformityScore, metaclass=ABCMeta):
             if self.sym:
                 alpha_ref = 1 - alpha_np
                 quantile_ref = _compute_regression_quantile(
-                    conformity_scores[..., np.newaxis], alpha_ref, axis=0
+                    conformity_scores[..., np.newaxis],
+                    alpha_ref,
+                    axis=0,
+                    unbounded=allow_infinite_bounds,
                 )
                 quantile_low, quantile_up = -quantile_ref, quantile_ref
 

@@ -2,6 +2,9 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Fix `allow_infinite_bounds=True` raising a `ValueError` instead of returning
+  infinite bounds with symmetric conformity scores (such as the default
+  `"absolute"`) and any method other than `"plus"`.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
