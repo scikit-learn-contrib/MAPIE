@@ -157,22 +157,32 @@ class StdConformityScore(BaseRegressionScore):
                 unbounded=allow_infinite_bounds,
             )
         else:
-            alpha_low = 1 - alpha_np if self.sym else alpha_np / 2
-            alpha_up = 1 - alpha_np if self.sym else 1 - alpha_np / 2
+            if self.sym:
+                alpha_ref = 1 - alpha_np
+                quantile_ref = _compute_regression_quantile(
+                    conformity_scores,
+                    alpha_ref,
+                    axis=1,
+                    unbounded=allow_infinite_bounds,
+                )
+                quantile_low, quantile_up = quantile_ref, quantile_ref
+            else:
+                alpha_low = alpha_np / 2
+                alpha_up = 1 - alpha_np / 2
 
-            quantile_low = _compute_regression_quantile(
-                conformity_scores,
-                alpha_low,
-                axis=1,
-                reverse=True,
-                unbounded=allow_infinite_bounds,
-            )
-            quantile_up = _compute_regression_quantile(
-                conformity_scores,
-                alpha_up,
-                axis=1,
-                unbounded=allow_infinite_bounds,
-            )
+                quantile_low = _compute_regression_quantile(
+                    conformity_scores,
+                    alpha_low,
+                    axis=1,
+                    reverse=True,
+                    unbounded=allow_infinite_bounds,
+                )
+                quantile_up = _compute_regression_quantile(
+                    conformity_scores,
+                    alpha_up,
+                    axis=1,
+                    unbounded=allow_infinite_bounds,
+                )
             bound_low = self.get_estimation_distribution(
                 y_pred_low, signed * quantile_low
             )
