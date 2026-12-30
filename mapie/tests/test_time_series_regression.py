@@ -434,6 +434,28 @@ def test_aci_update_at_interval_endpoint(target: int) -> None:
     np.testing.assert_array_equal(bounds[0, :, 0], [-40, 39])
 
 
+def test_aci_alpha_is_not_clipped() -> None:
+    """
+    alpha_t follows Gibbs and Candes (2021) without clipping, so that long-run
+    miscoverage converges to alpha; alpha_t <= 0 gives an infinite interval.
+    """
+    estimator = DummyRegressor(strategy="constant", constant=0).fit([[-1]], [0])
+    regressor = TimeSeriesRegressor(estimator, method="aci", cv="prefit")
+    regressor.fit(np.arange(100)[:, None], np.arange(-50, 50))
+    x = np.array([[100]])
+
+    # Three misses: alpha goes 0.2 -> 0.12 -> 0.04 -> -0.04.
+    for _ in range(3):
+        regressor.adapt_conformal_inference(x, [1000], gamma=0.1, confidence_level=0.8)
+    assert regressor.current_alpha[0.2] == pytest.approx(-0.04)
+    _, bounds = regressor.predict(x, confidence_level=0.8, allow_infinite_bounds=True)
+    np.testing.assert_array_equal(bounds[0, :, 0], [-np.inf, np.inf])
+
+    # Covered by the infinite interval: alpha rises to -0.02, still infinite.
+    regressor.adapt_conformal_inference(x, [1000], gamma=0.1, confidence_level=0.8)
+    assert regressor.current_alpha[0.2] == pytest.approx(-0.02)
+
+
 def test_aci_method() -> None:
     """
     Test function for the "aci" (Adapted Conformal Inference) method

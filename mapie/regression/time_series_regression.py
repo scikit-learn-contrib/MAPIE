@@ -230,8 +230,9 @@ class TimeSeriesRegressor(_MapieRegressor):
             alpha_np = cast(NDArray, _check_alpha(alpha))
             alpha_np = np.round(alpha_np, 2)
             for ix, alpha_checked in enumerate(alpha_np):
-                alpha_np[ix] = self.current_alpha.setdefault(
-                    alpha_checked, alpha_checked
+                # current_alpha may leave [0, 1]; only the interval is clipped
+                alpha_np[ix] = np.clip(
+                    self.current_alpha.setdefault(alpha_checked, alpha_checked), 0, 1
                 )
             alpha = alpha_np
         return alpha
@@ -326,8 +327,9 @@ class TimeSeriesRegressor(_MapieRegressor):
                 is_upper_bounded = y_row <= y_pred_bounds[:, 1, alpha_ix]
                 is_not_bounded = not (is_lower_bounded and is_upper_bounded)
 
-                new_alpha_t = alpha_t + gamma * (alpha_0 - is_not_bounded)
-                self.current_alpha[alpha_0] = np.clip(new_alpha_t, 0, 1)
+                self.current_alpha[alpha_0] = alpha_t + gamma * (
+                    alpha_0 - is_not_bounded
+                )
 
         return self
 
