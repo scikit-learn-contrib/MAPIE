@@ -5,6 +5,8 @@ from typing import Any, Callable, List, Optional, Sequence, Tuple, Union, cast
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+from sklearn.utils.validation import column_or_1d
+
 from mapie.risk_control.methods import _check_risk_monotonicity
 from mapie.risk_control.fwer_control import (
     FWER_IMPLEMENTED,
@@ -356,6 +358,8 @@ class _BaseLTTController:
         Returns arrays with shape (n_risks, n_params).
         """
 
+        # Avoid broadcasting a column of labels against every prediction.
+        y_true = column_or_1d(y_true)
         risks_values_and_eff_sizes = np.array(
             [
                 [
@@ -404,7 +408,7 @@ class _BaseLTTController:
         n_params = len(params)
         y_pred_list = []
         for i in range(n_params):
-            y_pred_list.append(self._predict_function(X, *params[i]))
+            y_pred_list.append(column_or_1d(self._predict_function(X, *params[i])))
 
         y_pred = np.array(y_pred_list)
         if is_calibration_step:
