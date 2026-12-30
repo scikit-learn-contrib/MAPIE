@@ -403,12 +403,12 @@ class EnsembleClassifier:
         """
         check_is_fitted(self)
 
+        self._calib_indices: Optional[NDArray] = None
         if self.cv == "prefit":
             y_pred_proba = self.single_estimator_.predict_proba(X, **predict_params)
             y_pred_proba = self._check_proba_normalized(y_pred_proba)
         else:
             X = cast(NDArray, X)
-            y_pred_proba = np.empty((len(X), self.n_classes), dtype=float)
             cv = cast(BaseCrossValidator, self.cv)
             outputs = Parallel(n_jobs=self.n_jobs, verbose=self.verbose)(
                 delayed(self._predict_proba_calib_oof_estimator)(
@@ -422,17 +422,21 @@ class EnsembleClassifier:
                 list, zip(*outputs)
             )
 
-            predictions = np.concatenate(cast(List[NDArray], predictions_list))
-            val_ids = np.concatenate(cast(List[NDArray], val_ids_list))
+            y_pred_proba = np.concatenate(
+                cast(List[NDArray], predictions_list), dtype=float
+            )
+            self.k_ = np.concatenate(cast(List[NDArray], val_ids_list))
             val_indices = np.concatenate(cast(List[NDArray], val_indices_list))
-            self.k_[val_indices] = val_ids
-            y_pred_proba[val_indices] = predictions
 
-            if isinstance(cv, BaseShuffleSplit):
-                # Should delete values indices that
-                # are not used during calibration
-                self.k_ = self.k_[val_indices]
-                y_pred_proba = y_pred_proba[val_indices]
+            if not isinstance(cv, BaseShuffleSplit):
+                # Restore sample order, keeping every held-out prediction for a row.
+                order = np.argsort(val_indices, kind="stable")
+                val_indices = val_indices[order]
+                self.k_ = self.k_[order]
+                y_pred_proba = y_pred_proba[order]
+
+            if not np.array_equal(val_indices, np.arange(len(y))):
+                self._calib_indices = val_indices
                 y_enc = y_enc[val_indices]
                 y = y[val_indices]
 

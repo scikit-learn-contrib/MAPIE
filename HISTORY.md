@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Align `CrossConformalClassifier` scores with held-out predictions, excluding
+  training-only rows and retaining each prediction for rows held out repeatedly.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in

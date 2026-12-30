@@ -10,7 +10,7 @@ from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import BaseCrossValidator, BaseShuffleSplit
 from sklearn.preprocessing import LabelEncoder
-from sklearn.utils import check_random_state
+from sklearn.utils import _safe_indexing, check_random_state
 from sklearn.utils.validation import _check_y, indexable
 
 from mapie.conformity_scores import BaseClassificationScore
@@ -1010,6 +1010,14 @@ class _MapieClassifier(ClassifierMixin, BaseEstimator):
         y_pred_proba, y, y_enc = self.estimator_.predict_proba_calib(
             X, y, y_enc, groups, **predict_params
         )
+
+        idx = self.estimator_._calib_indices
+        if idx is not None:
+            X = _safe_indexing(X, idx)
+            if sample_weight is not None:
+                sample_weight = _safe_indexing(sample_weight, idx)
+            if groups is not None:
+                groups = _safe_indexing(groups, idx)
 
         # Compute the conformity scores
         self.conformity_score_function_.set_ref_predictor(self.estimator_)
