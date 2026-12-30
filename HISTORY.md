@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Fix array-split calibration binning when `num_bins` exceeds the number of
+  samples by padding empty groups with `np.inf`. (issue #1085)
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
