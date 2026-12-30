@@ -14,6 +14,8 @@
 - Fix Ames Housing dataset load
 - Allow calling `run` several times on `PValuePermutationTest` and
   `SequentialMonteCarloTest`.
+- Update CVXPY to 1.10.0 on Python 3.11+ and remove the `sparsediffpy` build
+  workaround from the CI canary. (issue #1100)
 
 ## 1.6.0 (2026-10-19)
 
