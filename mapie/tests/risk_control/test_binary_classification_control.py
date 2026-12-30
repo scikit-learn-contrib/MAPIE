@@ -462,6 +462,28 @@ def test_binary_classification__convert_target_level_to_alpha(
     assert np.isclose(controller._alpha, expected_alpha).all()
 
 
+@pytest.mark.parametrize(
+    "predict_function, params",
+    [
+        (np.asarray, np.array([0.5, 0.95])),
+        (lambda X, t: (X[:, 1:2] >= t).astype(int), np.array([[0.5], [0.95]])),
+    ],
+)
+def test_calibrate_accuracy_with_column_labels(predict_function, params) -> None:
+    y = np.tile([0, 1], 25)
+    probabilities = np.tile([[0.9, 0.1], [0.1, 0.9]], (25, 1))
+    controller = BinaryClassificationController(
+        predict_function=predict_function,
+        risk=accuracy,
+        target_level=0.8,
+        list_predict_params=params,
+    )
+
+    controller.calibrate(probabilities, y[:, np.newaxis])
+
+    np.testing.assert_array_equal(controller.valid_predict_params, params[:1])
+
+
 def test_binary_classification_controller_sklearn_pipeline_with_dataframe() -> None:
     X_df = pd.DataFrame({"x": [0.0, 1.0, 2.0, 3.0]})
     y = np.array([1, 1, 0, 1], dtype=int)
