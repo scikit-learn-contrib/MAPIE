@@ -1,4 +1,5 @@
 from inspect import signature
+from itertools import permutations
 from typing import Any, Optional, Union
 
 import numpy as np
@@ -1422,8 +1423,8 @@ def test_va_calibrator_p0_p1_output_inductive_multiclass() -> None:
 def test_array_split_ece_does_not_depend_on_row_order() -> None:
     y_true = np.array([0, 1, 0, 1])
     y_score = np.array([0.1, 0.9, 0.2, 0.8])
-    order = np.array([0, 1, 2, 3])
-    result = expected_calibration_error(
-        y_true[order], y_score[order], num_bins=2, split_strategy="array split"
-    )
-    np.testing.assert_allclose(result, 0.15)
+    for order in map(list, permutations(range(4))):
+        result = expected_calibration_error(
+            y_true[order], y_score[order], num_bins=2, split_strategy="array split"
+        )
+        np.testing.assert_allclose(result, 0.15)
