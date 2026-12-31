@@ -1117,6 +1117,29 @@ def test_predict_infinite_intervals() -> None:
     np.testing.assert_allclose(y_pis[:, 1, 0], np.inf)
 
 
+def test_absolute_score_allows_infinite_intervals_small_calibration() -> None:
+    """
+    Regression test for #1101: SplitConformalRegressor with the default
+    symmetric ("absolute") score must honor allow_infinite_bounds=True
+    instead of raising ValueError when the calibration set is too small
+    for the requested confidence level.
+    """
+    n_calib = 10
+    mapie_reg = SplitConformalRegressor(
+        LinearRegression(), confidence_level=0.95, prefit=False
+    )
+    mapie_reg.fit(X[:200], y[:200])
+    mapie_reg.conformalize(X[200 : 200 + n_calib], y[200 : 200 + n_calib])
+
+    _, y_pis = mapie_reg.predict_interval(X[:3], allow_infinite_bounds=True)
+    np.testing.assert_allclose(y_pis[:, 0, 0], -np.inf)
+    np.testing.assert_allclose(y_pis[:, 1, 0], np.inf)
+
+    # Default behavior (allow_infinite_bounds=False) still raises
+    with pytest.raises(ValueError, match="Number of samples of the score is too low"):
+        mapie_reg.predict_interval(X[:3])
+
+
 @pytest.mark.parametrize("method", ["minmax", "naive", "plus", "base"])
 @pytest.mark.parametrize("cv", ["split", "prefit"])
 def test_check_change_method_to_base(method: str, cv: str) -> None:
@@ -1399,14 +1422,7 @@ def test_mapie_regressor_predict_with_alpha_std_branch(monkeypatch) -> None:
     monkeypatch.setattr(
         ccr._mapie_regressor.conformity_score_function_,
         "predict_set",
-        lambda X,
-        alpha_np,
-        estimator,
-        conformity_scores,
-        ensemble,
-        method,
-        optimize_beta,
-        allow_infinite_bounds: (
+        lambda X, alpha_np, estimator, conformity_scores, ensemble, method, optimize_beta, allow_infinite_bounds: (
             np.full(len(X), 1.5, dtype=float),
             np.zeros((len(X), len(alpha_np)), dtype=float),
             np.ones((len(X), len(alpha_np)), dtype=float),
