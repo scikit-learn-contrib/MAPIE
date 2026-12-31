@@ -297,7 +297,7 @@ def test_ece_score() -> None:
     dataset if score is list of max scores.
     """
     scr = expected_calibration_error(y_true, y_score)
-    assert np.round(scr, 4) == 0.4471
+    assert np.round(scr, 4) == 0.4626
 
 
 def test_ece_scores() -> None:
@@ -306,7 +306,32 @@ def test_ece_scores() -> None:
     dataset if score probability output.
     """
     scr = expected_calibration_error(y_true, y_scores)
-    assert np.round(scr, 4) == 0.5363
+    assert np.round(scr, 4) == 0.5267
+
+
+@pytest.mark.parametrize("strategy", ["uniform", "quantile", "array split"])
+def test_ece_uses_exact_num_bins(strategy: str) -> None:
+    """Test that all split strategies use num_bins bins and handle boundaries."""
+    y_true_toy = np.array([0, 0, 1, 1])
+    y_score_toy = np.array([0.1, 0.2, 0.8, 0.9])
+
+    ece_two_bins = expected_calibration_error(
+        y_true_toy, y_score_toy, num_bins=2, split_strategy=strategy
+    )
+    assert np.isclose(ece_two_bins, 0.15)
+
+    ece_one_bin = expected_calibration_error(
+        y_true_toy, y_score_toy, num_bins=1, split_strategy=strategy
+    )
+    assert np.isclose(ece_one_bin, 0.0)
+
+    y_true_bounds = np.array([0, 0, 1, 1])
+    y_score_bounds = np.array([0.0, 0.5, 0.5001, 1.0])
+    ece_bounds = expected_calibration_error(
+        y_true_bounds, y_score_bounds, num_bins=2, split_strategy=strategy
+    )
+    expected = (2 * abs(0.0 - 0.25) + 2 * abs(1.0 - 0.75005)) / 4
+    assert np.isclose(ece_bounds, expected)
 
 
 def test_ece_classwise_basic() -> None:

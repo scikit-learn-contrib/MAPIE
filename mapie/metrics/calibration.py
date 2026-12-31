@@ -40,10 +40,10 @@ def _get_binning_groups(
     """
     bins = None
     if strategy == "quantile":
-        quantiles = np.linspace(0, 1, num_bins)
+        quantiles = np.linspace(0, 1, num_bins + 1)[1:]
         bins = np.percentile(y_score, quantiles * 100)
     elif strategy == "uniform":
-        bins = np.linspace(0.0, 1.0, num_bins)
+        bins = np.linspace(0.0, 1.0, num_bins + 1)[1:]
     else:
         bin_groups = np.array_split(y_score, num_bins)
         bins = np.sort(
