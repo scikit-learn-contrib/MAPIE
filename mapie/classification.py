@@ -923,7 +923,7 @@ class _MapieClassifier(ClassifierMixin, BaseEstimator):
         if self._fit_params.get("sample_weight") is not None:
             self._fit_params["sample_weight"] = sample_weight
 
-        check_target(cs_estimator, y)
+        check_target(cs_estimator, y, n_classes=self.n_classes_)
 
         return (estimator, cs_estimator, cv, X, y, y_enc, groups)
 

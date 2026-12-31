@@ -25,7 +25,7 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder
 from typing_extensions import TypedDict
 
-from mapie.classification import _MapieClassifier
+from mapie.classification import SplitConformalClassifier, _MapieClassifier
 from mapie.conformity_scores import (
     APSConformityScore,
     BaseClassificationScore,
@@ -34,6 +34,7 @@ from mapie.conformity_scores import (
     RAPSConformityScore,
     TopKConformityScore,
 )
+from mapie.conformity_scores.utils import check_target
 from mapie.metrics.classification import classification_coverage_score
 from mapie.utils import check_is_fitted, check_proba_normalized
 
@@ -1707,3 +1708,43 @@ def test_sample_weight_as_top_level_kwarg_raises() -> None:
     mapie_clf = _MapieClassifier(estimator=clf, cv="prefit")
     with pytest.raises(TypeError, match="fit_params"):
         mapie_clf.fit(X_toy, y_toy, sample_weight=np.ones(len(X_toy)))
+
+
+@pytest.mark.parametrize("conformity_score", ["aps", "top_k", "raps"])
+def test_prefit_multiclass_calibration_subset_with_two_classes(
+    conformity_score: str,
+) -> None:
+    """
+    A prefit multiclass classifier must keep using multiclass conformity scores
+    even when the calibration draw only contains 2 of K classes (#1068).
+    """
+    rng = np.random.default_rng(0)
+    X_tr = rng.normal(size=(80, 2))
+    y_tr = rng.integers(0, 4, size=80)
+    clf = LogisticRegression().fit(X_tr, y_tr)
+
+    X_cal = rng.normal(size=(60, 2))
+    y_cal = np.array([0, 1] * 30)
+
+    with pytest.warns(UserWarning, match="less labels than your training dataset"):
+        scc = SplitConformalClassifier(
+            clf,
+            confidence_level=0.8,
+            conformity_score=conformity_score,
+            prefit=True,
+        ).conformalize(X_cal, y_cal)
+
+    _, y_ps = scc.predict_set(X_cal[:2])
+    assert y_ps.shape == (2, 4, 1)
+
+
+def test_check_target_respects_n_classes() -> None:
+    """check_target treats 2-label y as binary unless n_classes > 2."""
+    y_two = np.array([0, 1, 0, 1])
+    aps = APSConformityScore()
+
+    check_target(aps, y_two, n_classes=4)
+    with pytest.raises(ValueError, match="Invalid conformity score for binary target"):
+        check_target(aps, y_two)
+    with pytest.raises(ValueError, match="Invalid conformity score for binary target"):
+        check_target(aps, y_two, n_classes=2)

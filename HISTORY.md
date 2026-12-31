@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Fix `SplitConformalClassifier(prefit=True)` rejecting multiclass conformity
+  scores when a calibration draw contains only 1 or 2 of `K` classes.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
