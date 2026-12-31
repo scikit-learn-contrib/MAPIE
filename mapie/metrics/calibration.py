@@ -1,8 +1,9 @@
+from math import erfc, sqrt
+
 import scipy
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from sklearn.utils import check_random_state
-from mapie._machine_precision import EPSILON
 from mapie.utils import (
     _check_array_inf,
     _check_array_nan,
@@ -551,14 +552,27 @@ def kolmogorov_smirnov_statistic(y_true: NDArray, y_score: NDArray) -> float:
     return float(ks_stat)
 
 
+def _ks_sf(x: float) -> float:
+    # Reflection series for the maximum absolute Brownian displacement.
+    # For x >= 2 the omitted tail is bounded by 4 * norm.sf(5 * x).
+    z = x / sqrt(2)
+    return 2 * (erfc(z) - erfc(3 * z))
+
+
+def _kuiper_sf(x: float) -> float:
+    # Integrate Feller's Brownian range density term by term. For x >= 2
+    # the alternating remainder is bounded by 40 * norm.sf(5 * x).
+    z = x / sqrt(2)
+    return 4 * (erfc(z) - 2 * erfc(2 * z) + 3 * erfc(3 * z) - 4 * erfc(4 * z))
+
+
 def kolmogorov_smirnov_cdf(x: float) -> float:
     """
     Compute the Kolmogorov-smirnov cumulative distribution
     function (CDF) for the float x.
     This is interpreted as the CDF of the maximum absolute value
     of the standard Brownian motion over the unit interval [0, 1].
-    The function is approximated by its power series, truncated so as to hit
-    machine precision error.
+    Use the spectral series below 2 and a Gaussian tail series above it.
 
     Parameters
     ----------
@@ -590,8 +604,14 @@ def kolmogorov_smirnov_cdf(x: float) -> float:
     >>> print(np.round(kolmogorov_smirnov_cdf(1), 4))
     0.3708
     """
+    # Below 0.01 even the leading term underflows in double precision.
+    if x <= 0.01:
+        return 0.0
+    if x >= 2:
+        return 1 - _ks_sf(x)
     kmax = np.ceil(
-        0.5 + x * np.sqrt(2) / np.pi * np.sqrt(np.log(4 / (np.pi * EPSILON)))
+        0.5
+        + x * np.sqrt(2) / np.pi * np.sqrt(np.log(4 / (np.pi * np.finfo(float).eps)))
     )
     c = 0.0
     for k in range(int(kmax)):
@@ -604,7 +624,7 @@ def kolmogorov_smirnov_cdf(x: float) -> float:
 def kolmogorov_smirnov_p_value(y_true: NDArray, y_score: NDArray) -> float:
     """
     Compute Kolmogorov Smirnov p-value.
-    Deduced from the corresponding statistic and CDF.
+    Large statistics use the survival function directly to avoid cancellation.
     It represents the probability of the observed statistic
     under the null hypothesis of perfect calibration.
 
@@ -652,8 +672,9 @@ def kolmogorov_smirnov_p_value(y_true: NDArray, y_score: NDArray) -> float:
     _check_array_inf(y_score)
 
     ks_stat = kolmogorov_smirnov_statistic(y_true, y_score)
-    ks_p_value = 1 - kolmogorov_smirnov_cdf(ks_stat)
-    return ks_p_value
+    if ks_stat >= 2:
+        return _ks_sf(ks_stat)
+    return 1 - kolmogorov_smirnov_cdf(ks_stat)
 
 
 def kuiper_statistic(y_true: NDArray, y_score: NDArray) -> float:
@@ -714,8 +735,7 @@ def kuiper_cdf(x: float) -> float:
     Compute the Kuiper cumulative distribution function (CDF) for the float x.
     This is interpreted as the CDF of the range
     of the standard Brownian motion over the unit interval [0, 1].
-    The function is approximated by its power series, truncated so as to hit
-    machine precision error.
+    Use the spectral series below 2 and a Gaussian tail series above it.
 
     Parameters
     ----------
@@ -748,13 +768,22 @@ def kuiper_cdf(x: float) -> float:
     >>> print(np.round(kuiper_cdf(1), 4))
     0.0634
     """
+    # Below 0.01 even the leading term underflows in double precision.
+    if x <= 0.01:
+        return 0.0
+    if x >= 2:
+        return 1 - _kuiper_sf(x)
     kmax = np.ceil(
         (
             0.5
             + x
             / (np.pi * np.sqrt(2))
             * np.sqrt(
-                np.log(4 / (np.sqrt(2 * np.pi) * EPSILON) * (1 / x + x / np.pi**2))
+                np.log(
+                    4
+                    / (np.sqrt(2 * np.pi) * np.finfo(float).eps)
+                    * (1 / x + x / np.pi**2)
+                )
             )
         )
     )
@@ -770,7 +799,7 @@ def kuiper_cdf(x: float) -> float:
 def kuiper_p_value(y_true: NDArray, y_score: NDArray) -> float:
     """
     Compute Kuiper statistic p-value.
-    Deduced from the corresponding statistic and CDF.
+    Large statistics use the survival function directly to avoid cancellation.
     It represents the probability of the observed statistic
     under the null hypothesis of perfect calibration.
 
@@ -819,8 +848,9 @@ def kuiper_p_value(y_true: NDArray, y_score: NDArray) -> float:
     _check_array_inf(y_score)
 
     ku_stat = kuiper_statistic(y_true, y_score)
-    ku_p_value = 1 - kuiper_cdf(ku_stat)
-    return ku_p_value
+    if ku_stat >= 2:
+        return _kuiper_sf(ku_stat)
+    return 1 - kuiper_cdf(ku_stat)
 
 
 def spiegelhalter_statistic(y_true: NDArray, y_score: NDArray) -> float:
