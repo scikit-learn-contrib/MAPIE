@@ -16,6 +16,8 @@
   `SequentialMonteCarloTest`.
 - Update CVXPY to 1.10.0 on Python 3.11+ and remove the `sparsediffpy` build
   workaround from the CI canary. (issue #1100)
+- Fix `VennAbersCalibrator` returning a Venn-ABERS `p1` below 1 for a score
+  above every calibration score. (issue #1110)
 
 ## 1.6.0 (2026-10-19)
 

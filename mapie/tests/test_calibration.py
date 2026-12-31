@@ -13,6 +13,7 @@ from sklearn.datasets import make_classification
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.exceptions import NotFittedError
 from sklearn.impute import SimpleImputer
+from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import GaussianNB
@@ -20,7 +21,13 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.utils.validation import check_is_fitted
 
-from mapie._venn_abers import VennAbers, VennAbersMultiClass, predict_proba_prefitted_va
+from mapie._venn_abers import (
+    VennAbers,
+    VennAbersMultiClass,
+    calc_p0p1,
+    calc_probs,
+    predict_proba_prefitted_va,
+)
 from mapie.calibration import TopLabelCalibrator, VennAbersCalibrator
 from mapie.metrics.calibration import (
     _get_binning_groups,
@@ -1095,6 +1102,40 @@ def test_va_venn_abers_basic() -> None:
     assert p_prime.shape == (len(X_test), 2)
     assert p0_p1.shape == (len(X_test), 2)
     assert np.allclose(p_prime.sum(axis=1), 1.0)
+
+
+@pytest.mark.filterwarnings("ignore:: RuntimeWarning")
+def test_va_p1_is_one_above_every_calibration_score() -> None:
+    clf = LogisticRegression().fit([[0.0], [1.0], [2.0], [3.0]], [0, 0, 1, 1])
+    X_cal, y_cal = np.array([[0.5], [1.5], [2.5]]), np.array([1, 0, 0])
+
+    va_cal = VennAbersCalibrator(estimator=clf, cv="prefit").fit(X_cal, y_cal)
+    _, p0_p1 = va_cal.predict_proba(np.array([[5.0]]), p0_p1_output=True)
+
+    np.testing.assert_allclose(p0_p1, [[0.25, 1.0]])
+
+
+@pytest.mark.filterwarnings("ignore:: RuntimeWarning")
+@pytest.mark.parametrize("seed", range(10))
+def test_va_p0_p1_match_isotonic_refit(seed: int) -> None:
+    rng = np.random.default_rng(seed)
+    s_cal = rng.random(12)
+    y_cal = rng.integers(0, 2, 12)
+    s_test = np.r_[rng.random(5), s_cal[:2], -0.1, 1.1]
+
+    p0, p1, c = calc_p0p1(np.c_[1 - s_cal, s_cal], y_cal.astype(float))
+    _, p0_p1 = calc_probs(p0, p1, c, np.c_[1 - s_test, s_test])
+
+    expected = [
+        [
+            IsotonicRegression()
+            .fit(np.append(s_cal, s), np.append(y_cal, label))
+            .predict([s])[0]
+            for label in (0, 1)
+        ]
+        for s in s_test
+    ]
+    np.testing.assert_allclose(p0_p1, expected)
 
 
 @pytest.mark.filterwarnings("ignore:: RuntimeWarning")
