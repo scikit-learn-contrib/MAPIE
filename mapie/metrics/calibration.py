@@ -693,7 +693,7 @@ def kuiper_statistic(y_true: NDArray, y_score: NDArray) -> float:
     >>> y_true = np.array([0, 1, 0, 1, 0])
     >>> y_score = np.array([0.1, 0.9, 0.21, 0.9, 0.5])
     >>> print(np.round(kuiper_statistic(y_true, y_score), 3))
-    0.857
+    0.978
     """
     _check_arrays_length(y_true, y_score)
     _check_array_nan(y_true)
@@ -705,8 +705,10 @@ def kuiper_statistic(y_true: NDArray, y_score: NDArray) -> float:
     y_score = column_or_1d(y_score)
     cum_diff = cumulative_differences(y_true, y_score)
     sigma = length_scale(y_score)
-    ku_stat = (np.max(cum_diff) - np.min(cum_diff)) / sigma  # type: ignore
-    return float(ku_stat)
+    # The cumulative path starts at zero before the first observation.
+    upper = max(np.max(cum_diff), 0.0)
+    lower = min(np.min(cum_diff), 0.0)
+    return float((upper - lower) / sigma)
 
 
 def kuiper_cdf(x: float) -> float:
