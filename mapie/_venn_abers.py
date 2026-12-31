@@ -121,6 +121,11 @@ def calc_p0p1(p_cal, y_cal, precision=None):
             else:
                 p1[i, 1] = grad
 
+    # A test score above every calibration score is the only point in the last
+    # block of the isotonic fit with label 1, so its value is exactly 1. The loop
+    # above cannot compute it, because the last slope it would need is 0 / 0.
+    p1[-1, 1] = 1.0
+
     p0 = np.zeros((len(c) + 1, 2))
     p0[1:, 0] = c
 
