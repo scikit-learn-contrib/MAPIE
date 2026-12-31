@@ -127,15 +127,17 @@ def train_conformalize_test_split(
     )
 
     if isinstance(train_size, float):
-        test_size_after_split = test_size / (1 - train_size)
+        test_size_after_split_calculation = test_size / (1 - train_size)
+        test_size_after_split = round(test_size_after_split_calculation,2) 
     else:
         test_size_after_split = test_size
+
 
     X_conformalize, X_test, y_conformalize, y_test = train_test_split(
         X_conformalize_test,
         y_conformalize_test,
         test_size=test_size_after_split,
-        random_state=random_state,
+        random_state= random_state,
         shuffle=shuffle,
     )
 
