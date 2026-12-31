@@ -121,6 +121,7 @@ class PermutationTest(ABC):
         self._initial_estimator = self._prepare_estimator(mapie_estimator)
         self.mapie_estimator = self._initial_estimator
         self.task = task
+        self.random_state = random_state
         self.rng = np.random.RandomState(random_state)
         self.num_permutations = num_permutations
         self.warn = warn
@@ -353,6 +354,7 @@ class PValuePermutationTest(PermutationTest):
 
         test_statistic_reference = self.test_statistic(scores)
 
+        self.rng = np.random.RandomState(self.random_state)
         rank = 1
         self.p_values = np.empty(self.num_permutations + 1)
         self.p_values[0] = 1.0
@@ -454,6 +456,7 @@ class SequentialMonteCarloTest(PermutationTest):
         c = self.test_level * 0.90
         p_zero = 1 / np.ceil(np.sqrt(2 * np.pi * np.exp(1 / 6)) / self.test_level)
 
+        self.rng = np.random.RandomState(self.random_state)
         rank = 1
         wealth_bin = np.array([1.0])
         wealth_agg = np.array([1.0])
