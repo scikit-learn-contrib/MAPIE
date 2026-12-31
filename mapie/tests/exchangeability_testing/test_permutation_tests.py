@@ -254,6 +254,29 @@ class TestPValuePermutationTest:
 
         np.testing.assert_array_equal(test.mapie_estimator.conformity_scores, scores)
 
+    @pytest.mark.parametrize(
+        "test_class",
+        [
+            PValuePermutationTest,
+            partial(SequentialMonteCarloTest, "binomial"),
+            partial(SequentialMonteCarloTest, "aggressive"),
+            partial(SequentialMonteCarloTest, "binomial_mixture"),
+        ],
+    )
+    def test_run_twice_with_random_state(self, test_class) -> None:
+        """A second run with a fixed random_state gives the same p-values."""
+        rng = np.random.RandomState(0)
+        X = rng.normal(size=(40, 1))
+        y = X.ravel() + rng.normal(size=40) + np.r_[np.zeros(20), np.full(20, 0.5)]
+        model = LinearRegression().fit(X, y)
+        estimator = SplitConformalRegressor(model, prefit=True)
+        test = test_class(
+            mapie_estimator=estimator, num_permutations=20, random_state=0
+        )
+
+        p_values = test.run(X, y).p_values
+        np.testing.assert_array_equal(test.run(X, y).p_values, p_values)
+
     def test_infer_task_from_estimator_and_target_type(
         self,
         split_conformal_regressor,
