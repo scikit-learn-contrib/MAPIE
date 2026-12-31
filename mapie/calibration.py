@@ -989,7 +989,14 @@ class VennAbersCalibrator(BaseEstimator, ClassifierMixin):
             transformers = self.estimator[:-1]  # all steps except last
             last_estimator = self.estimator[-1]  # usually a classifier
 
-            X_processed = transformers.fit_transform(X, y)
+            if cv == "prefit":
+                if last_estimator is None:
+                    raise NotFittedError(
+                        "For cv='prefit', the estimator must be already fitted"
+                    )
+                X_processed = transformers.transform(X)
+            else:
+                X_processed = transformers.fit_transform(X, y)
             self.transformers_ = transformers
 
         # Set up classes
@@ -998,11 +1005,6 @@ class VennAbersCalibrator(BaseEstimator, ClassifierMixin):
 
         # Prefit mode: estimator is already fitted, only calibrate
         if cv == "prefit":
-            if last_estimator is None:
-                raise NotFittedError(
-                    "For cv='prefit', the estimator must be already fitted"
-                )
-
             # Set up classes from the fitted estimator
             self.single_estimator_ = last_estimator
             self.classes_ = self.single_estimator_.classes_

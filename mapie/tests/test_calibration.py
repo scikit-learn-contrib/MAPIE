@@ -17,7 +17,7 @@ from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import GaussianNB
 from sklearn.pipeline import Pipeline, make_pipeline
-from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.utils.validation import check_is_fitted
 
 from mapie._venn_abers import VennAbers, VennAbersMultiClass, predict_proba_prefitted_va
@@ -896,6 +896,39 @@ def test_va_pipeline_compatibility() -> None:
     probs = va_cal.predict_proba(X_df)
 
     assert probs.shape == (len(y_series), 2)
+
+
+@pytest.mark.filterwarnings("ignore:: RuntimeWarning")
+def test_va_prefit_pipeline_is_not_refitted() -> None:
+    pipe = make_pipeline(
+        StandardScaler(), LogisticRegression(random_state=random_state_va)
+    ).fit(X_binary_proper, y_binary_proper)
+    scaler_mean = pipe[0].mean_.copy()
+    proba_before = pipe.predict_proba(X_binary_test)
+
+    va_cal = VennAbersCalibrator(estimator=pipe, cv="prefit")
+    va_cal.fit(X_binary_cal, y_binary_cal)
+
+    np.testing.assert_array_equal(pipe[0].mean_, scaler_mean)
+    np.testing.assert_array_equal(pipe.predict_proba(X_binary_test), proba_before)
+
+    va = VennAbers()
+    va.fit(pipe.predict_proba(X_binary_cal), y_binary_cal)
+    np.testing.assert_allclose(
+        va_cal.predict_proba(X_binary_test),
+        va.predict_proba(pipe.predict_proba(X_binary_test))[0],
+    )
+
+
+def test_va_prefit_pipeline_with_unfitted_transformer_raises_error() -> None:
+    clf = LogisticRegression(random_state=random_state_va).fit(
+        X_binary_proper, y_binary_proper
+    )
+    pipe = Pipeline([("scaler", StandardScaler()), ("clf", clf)])
+
+    va_cal = VennAbersCalibrator(estimator=pipe, cv="prefit")
+    with pytest.raises(NotFittedError):
+        va_cal.fit(X_binary_cal, y_binary_cal)
 
 
 @pytest.mark.parametrize(
