@@ -464,88 +464,42 @@ def test_coverage_validity(delta: float, n_calib: int) -> None:
     np.testing.assert_array_less(p_bonf, pval_up)
 
 
-@pytest.mark.parametrize("delta", [0.6, 0.8, 0.9, 0.95])
-def test_calibration_data_size_symmetric_score(delta: float) -> None:
-    """
-    This test function verifies that a ValueError is raised when the number
-    of calibration data is lower than the minimum required for the given alpha
-    when the conformity score is symmetric. The minimum is calculated as
-    1/alpha or 1/(1-delta).
-    """
-    # Generate data
-    n_train, n_all = 100, 1000
-    X, y = make_regression(n_all, random_state=42)
-    Xtr, Xct, ytr, yct = train_test_split(X, y, train_size=n_train)
+@pytest.mark.parametrize(
+    "confidence_level, symmetric, n_calib",
+    [
+        (0.6, True, 2),
+        (0.8, True, 4),
+        (5 / 6, True, 5),
+        (0.9, True, 9),
+        (0.95, True, 19),
+        (98 / 99, True, 98),
+        (0.6, False, 4),
+        (0.8, False, 9),
+        (0.9, False, 19),
+        (0.95, False, 39),
+    ],
+)
+def test_minimum_calibration_size(
+    confidence_level: float, symmetric: bool, n_calib: int
+) -> None:
+    """At the minimum size the interval uses the extreme calibration scores."""
+    X_calib = np.zeros((n_calib, 1))
+    y_calib = np.arange(1, n_calib + 1)
+    zero = DummyRegressor(strategy="constant", constant=0).fit(X_calib, y_calib)
 
-    # Train a linear regression model
-    model = LinearRegression()
-    model.fit(Xtr, ytr)
+    def conformalize(n: int) -> SplitConformalRegressor:
+        return SplitConformalRegressor(
+            zero,
+            confidence_level=confidence_level,
+            conformity_score=AbsoluteConformityScore(sym=symmetric),
+        ).conformalize(X_calib[:n], y_calib[:n])
 
-    # Define a symmetric conformity score
-    score = AbsoluteConformityScore(sym=True)
-
-    # Test when the conformity score is symmetric
-    # and the number of calibration data is sufficient
-    n_calib_sufficient = int(np.ceil(1 / (1 - delta)))
-    Xc, Xt, yc, _ = train_test_split(Xct, yct, train_size=n_calib_sufficient)
-    mapie_reg = _MapieRegressor(
-        estimator=model, method="base", cv="prefit", conformity_score=score
+    _, intervals = conformalize(n_calib).predict_interval(X_calib[:1])
+    np.testing.assert_array_equal(
+        intervals[0, :, 0], [-n_calib if symmetric else 1, n_calib]
     )
-    mapie_reg.fit(Xc, yc)
-    mapie_reg.predict(Xt, alpha=1 - delta)
-
-    # Test when the conformity score is symmetric
-    # and the number of calibration data is insufficient
-    with pytest.raises(ValueError, match=r"Number of samples of the score is too low*"):
-        n_calib_low = int(np.floor(1 / (1 - delta)))
-        Xc, Xt, yc, _ = train_test_split(Xct, yct, train_size=n_calib_low)
-        mapie_reg = _MapieRegressor(
-            estimator=model, method="base", cv="prefit", conformity_score=score
-        )
-        mapie_reg.fit(Xc, yc)
-        mapie_reg.predict(Xt, alpha=1 - delta)
-
-
-@pytest.mark.parametrize("delta", [0.6, 0.8, 0.9, 0.95])
-def test_calibration_data_size_asymmetric_score(delta: float) -> None:
-    """
-    This test function verifies that a ValueError is raised when the number
-    of calibration data is lower than the minimum required for the given alpha
-    when the conformity score is asymmetric. The minimum is calculated as
-    1/alpha or 1/(1-delta).
-    """
-    # Generate data
-    n_train, n_all = 100, 1000
-    X, y = make_regression(n_all, random_state=42)
-    Xtr, Xct, ytr, yct = train_test_split(X, y, train_size=n_train)
-
-    # Train a model
-    model = LinearRegression()
-    model.fit(Xtr, ytr)
-
-    # Define an asymmetric conformity score
-    score = AbsoluteConformityScore(sym=False)
-
-    # Test when BaseRegressionScore is asymmetric
-    # and calibration data size is sufficient
-    n_calib_sufficient = int(np.ceil(1 / (1 - delta) * 2)) + 1
-    Xc, Xt, yc, _ = train_test_split(Xct, yct, train_size=n_calib_sufficient)
-    mapie_reg = _MapieRegressor(
-        estimator=model, method="base", cv="prefit", conformity_score=score
-    )
-    mapie_reg.fit(Xc, yc)
-    mapie_reg.predict(Xt, alpha=1 - delta)
-
-    # Test when BaseRegressionScore is asymmetric
-    # and calibration data size is too low
-    with pytest.raises(ValueError, match=r"Number of samples of the score is too low*"):
-        n_calib_low = int(np.floor(1 / (1 - delta) * 2))
-        Xc, Xt, yc, _ = train_test_split(Xct, yct, train_size=n_calib_low)
-        mapie_reg = _MapieRegressor(
-            estimator=model, method="base", cv="prefit", conformity_score=score
-        )
-        mapie_reg.fit(Xc, yc)
-        mapie_reg.predict(Xt, alpha=1 - delta)
+    with pytest.raises(ValueError, match="too low"):
+        conformalize(n_calib - 1).predict_interval(X_calib[:1])
 
 
 @pytest.mark.parametrize("strategy", [*STRATEGIES])

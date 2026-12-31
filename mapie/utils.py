@@ -551,6 +551,14 @@ def _check_n_features_in(
     return n_features_in
 
 
+def _conformal_rank(level: Union[float, NDArray], n: int) -> NDArray:
+    """Return the one-based conformal rank, allowing for roundoff at rank n."""
+    rank = (n + 1) * level
+    # Taking a complement or halving alpha can put the boundary one float
+    # above n. Larger ranks must remain infeasible.
+    return np.where(rank == np.nextafter(float(n), np.inf), n, np.ceil(rank))
+
+
 def _check_alpha_and_n_samples(
     alphas: Union[Iterable[float], float],
     n: int,
@@ -570,23 +578,18 @@ def _check_alpha_and_n_samples(
     Raises
     ------
     ValueError
-        If the number of samples of the score is too low,
-        1/alpha (or 1/(1 - alpha)) must be lower than the number of samples.
-
-    Number of samples of the score is too low,
-    1/confidence_level and 1/(1 - confidence_level) must be
-    lower than the number of samples.
+        If either tail requires an order statistic beyond the n samples.
     """
     if isinstance(alphas, float):
         alphas_: Iterable[float] = [alphas]
     else:
         alphas_ = alphas
     for alpha in alphas_:
-        if n < np.max([1 / alpha, 1 / (1 - alpha)]):
+        if _conformal_rank(max(alpha, 1 - alpha), n) > n:
             raise ValueError(
-                "Number of samples of the score is too low,\n"
-                "1/confidence_level and 1/(1 - confidence_level) must be\n"
-                "lower than the number of samples."
+                "Number of samples of the score is too low. "
+                "Both confidence_level and 1 - confidence_level must be "
+                "at most n / (n + 1) for n calibration samples."
             )
 
 
@@ -820,7 +823,7 @@ def _compute_regression_quantile(
     alpha_ref = (1 - 2 * alpha_np) * reverse + alpha_np
 
     # Adjust alpha w.r.t quantile correction
-    alpha_cor = np.ceil(alpha_ref * (n_calib + 1)) / n_calib
+    alpha_cor = _conformal_rank(alpha_ref, n_calib) / n_calib
 
     # The conformal quantile at a level does not exist when the corrected
     # level exceeds 1.0 (i.e. ceil(alpha_ref * (n + 1)) > n)
@@ -882,7 +885,7 @@ def _compute_classification_quantile(
             [
                 np.quantile(
                     conformity_scores,
-                    np.ceil((n + 1) * (1 - _alpha)) / n,
+                    _conformal_rank(1 - _alpha, n) / n,
                     method="lower",
                 )
                 for _alpha in alpha_np
