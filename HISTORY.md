@@ -16,6 +16,8 @@
   `SequentialMonteCarloTest`.
 - Update CVXPY to 1.10.0 on Python 3.11+ and remove the `sparsediffpy` build
   workaround from the CI canary. (issue #1100)
+- Fix `VennAbersCalibrator` with `cv="prefit"` refitting the transformers of a
+  fitted pipeline on the calibration data. (issue #1108)
 
 ## 1.6.0 (2026-10-19)
 

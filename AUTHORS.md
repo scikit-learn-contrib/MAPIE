@@ -68,5 +68,6 @@
 * Théodore Rezel <theodore.rezel@capgemini.com>
 * Aryan R. Ganjoo (@AryanRG)
 * Wei Liu (@WeiLiuu)
+* Priyanka Banik (@PriyankaCreates)
 
 To be continued ...
