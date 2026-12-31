@@ -16,6 +16,8 @@
   `SequentialMonteCarloTest`.
 - Update CVXPY to 1.10.0 on Python 3.11+ and remove the `sparsediffpy` build
   workaround from the CI canary. (issue #1100)
+- Handle NaN p-values in `learn_fixed_sequence_order` so undefined risks do not
+  collapse the learned sequence. (issue #1109)
 
 ## 1.6.0 (2026-10-19)
 

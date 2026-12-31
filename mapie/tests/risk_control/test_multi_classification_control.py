@@ -553,6 +553,35 @@ class TestLearnFixedSequenceOrder:
         assert sequences[0] is not None and len(sequences[0]) > 1
         np.testing.assert_array_equal(sequences[0], sequences[1])
 
+    def test_undefined_risk_does_not_collapse_sequence(self) -> None:
+        """
+        When a class has no predictions at a high threshold (yielding a NaN
+        p-value), learn_fixed_sequence_order must not collapse the sequence to
+        that undefined threshold ahead of thresholds with defined p-values.
+        """
+        n_per_class = 30
+        y = np.repeat([0, 1, 2], n_per_class)
+        X = np.zeros((len(y), 1))
+        probas = np.zeros((len(y), 3))
+        probas[:n_per_class] = [0.95, 0.03, 0.02]
+        probas[n_per_class : 2 * n_per_class] = [0.03, 0.95, 0.02]
+        probas[2 * n_per_class :] = [0.1, 0.1, 0.8]
+
+        mcc = MultiClassificationLTTController(
+            predict_function=lambda _: probas,
+            target_level=[0.7, 0.7, 0.7],
+            risks=build_precision_ovr([0, 1, 2]),
+            classes=[0, 1, 2],
+            list_predict_params=np.array([0.9, 0.5]),
+            fwer_method="split_fixed_sequence",
+        )
+        mcc.learn_fixed_sequence_order(X, y)
+
+        assert mcc._learned_fixed_sequence is not None
+        assert mcc._learned_fixed_sequence[0] == 0.5
+        mcc.calibrate(X, y)
+        assert 0.5 in mcc.valid_predict_params
+
 
 class TestBinaryRiskInMulticlass:
     def test_abstention_rate_as_single_risk(self) -> None:
