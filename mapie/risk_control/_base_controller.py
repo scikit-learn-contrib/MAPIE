@@ -282,6 +282,8 @@ class _BaseLTTController:
                 for r_hat_i, n_obs_i, alpha_np_i in zip(r_hat, n_obs, alpha_np)
             ]
         )
+        # Set NaN p-value to 1, for undefined risk handling.
+        p_values = np.where(np.isnan(p_values), 1.0, p_values)
 
         n_risks, n_lambdas = p_values.shape[:2]
         ordered_predict_params: List[Any] = []

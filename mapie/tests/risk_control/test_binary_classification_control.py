@@ -1204,6 +1204,31 @@ class TestLearnFixedSequenceOrder:
         assert len(ordered_param) > 0
         assert all(len(p) == 2 for p in ordered_param)
 
+    def test_undefined_risk_threshold_not_selected_first(self):
+        """An undefined threshold (NaN p-value) must not win over defined thresholds."""
+        n_samples = 30
+        X = np.zeros((n_samples, 1))
+        y = np.ones(n_samples, dtype=int)
+
+        def predict_proba(X_in):
+            probs1 = np.full(len(X_in), 0.8)
+            return np.column_stack([1.0 - probs1, probs1])
+
+        bcc = BinaryClassificationController(
+            predict_function=predict_proba,
+            risk=precision,
+            target_level=0.7,
+            list_predict_params=np.array([0.9, 0.5]),
+            fwer_method="split_fixed_sequence",
+        )
+        bcc.learn_fixed_sequence_order(X, y)
+        ordered_param = bcc._learned_fixed_sequence
+
+        assert ordered_param is not None
+        assert ordered_param[0] == 0.5
+        bcc.calibrate(X, y)
+        assert 0.5 in bcc.valid_predict_params
+
 
 def test_calibrate_without_learning_sequence_raises():
     bcc = BinaryClassificationController(
