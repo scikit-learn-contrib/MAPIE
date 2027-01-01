@@ -800,3 +800,17 @@ def test_regression_mwi_score() -> None:
 
     mwi_score = regression_mwi_score(y_true, y_pis, 1 - alpha)
     np.testing.assert_allclose(mwi_score, 82.25, rtol=1e-2)
+
+
+@pytest.mark.parametrize("dtype, offset", [(np.float32, 2**24), (np.float64, 2**53)])
+def test_regression_mwi_score_large_offset(dtype: type, offset: int) -> None:
+    # Both intervals cover their targets and have exactly representable width 2.
+    lower: NDArray = np.array([offset, offset + 2], dtype=dtype)
+    intervals = np.stack([lower, lower + 2], axis=1)[:, :, None]
+
+    assert regression_mwi_score(lower, intervals, 0.9) == 2.0
+
+
+def test_regression_mwi_score_signed_integer_bounds() -> None:
+    intervals = np.array([[[-100], [100]]], dtype=np.int8)
+    assert regression_mwi_score(np.array([0]), intervals, 0.9) == 200.0

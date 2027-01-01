@@ -2,6 +2,8 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Compute individual interval widths before summing in `regression_mwi_score`
+  to avoid loss of precision when intervals share a large offset.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
