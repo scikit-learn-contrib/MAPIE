@@ -16,6 +16,9 @@
   `SequentialMonteCarloTest`.
 - Update CVXPY to 1.10.0 on Python 3.11+ and remove the `sparsediffpy` build
   workaround from the CI canary. (issue #1100)
+- Fix `method="minmax"` returning only NaN intervals in
+  `JackknifeAfterBootstrapRegressor` when a training sample is in every
+  resampling. (issue #1115)
 
 ## 1.6.0 (2026-10-19)
 

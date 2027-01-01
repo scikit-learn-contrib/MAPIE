@@ -654,8 +654,8 @@ class EnsembleRegressor(_Conformalizer):
             y_pred_multi = self._pred_multi(X, **predict_params)
 
             if self.method == "minmax":
-                y_pred_multi_low = np.min(y_pred_multi, axis=1, keepdims=True)
-                y_pred_multi_up = np.max(y_pred_multi, axis=1, keepdims=True)
+                y_pred_multi_low = np.nanmin(y_pred_multi, axis=1, keepdims=True)
+                y_pred_multi_up = np.nanmax(y_pred_multi, axis=1, keepdims=True)
             elif self.method == "plus":
                 y_pred_multi_low = y_pred_multi
                 y_pred_multi_up = y_pred_multi
@@ -917,8 +917,8 @@ class EnsembleStdRegressor(EnsembleRegressor):
             y_pred_multi, y_std_multi = self._pred_multi_with_std(X, **predict_params)
 
             if self.method == "minmax":
-                y_pred_multi_low = np.min(y_pred_multi, axis=1, keepdims=True)
-                y_pred_multi_up = np.max(y_pred_multi, axis=1, keepdims=True)
+                y_pred_multi_low = np.nanmin(y_pred_multi, axis=1, keepdims=True)
+                y_pred_multi_up = np.nanmax(y_pred_multi, axis=1, keepdims=True)
 
             else:
                 y_pred_multi_low = y_pred_multi
