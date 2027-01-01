@@ -806,6 +806,21 @@ def test_not_enough_resamplings() -> None:
         mapie_reg.fit(X, y)
 
 
+@pytest.mark.filterwarnings("ignore:: UserWarning")
+@pytest.mark.filterwarnings("ignore:: RuntimeWarning")
+def test_minmax_with_rows_never_out_of_bag() -> None:
+    """
+    Test that minmax skips training rows that are in every resampling.
+    """
+    mapie_reg = JackknifeAfterBootstrapRegressor(
+        method="minmax",
+        resampling=Subsample(n_resamplings=2, random_state=0),
+    )
+    mapie_reg.fit_conformalize(X, y)
+    _, y_pis = mapie_reg.predict_interval(X[:5])
+    assert not np.isnan(y_pis).any()
+
+
 def test_no_agg_fx_specified_with_subsample() -> None:
     """
     Test that a warning is raised if at least one conformity score is nan.
