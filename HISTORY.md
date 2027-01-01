@@ -2,6 +2,9 @@
 
 ## 1.x.x (2027-xx-xx)
 
+- Validate floating-point prediction sets before boolean conversion in
+  `classification_mean_width_score` so infinite values and all-NaN inputs
+  raise an error.
 - Count observations on prediction interval endpoints as covered when updating
   the adaptive confidence level in `TimeSeriesRegressor`.
 - Keep cross-validation groups aligned when removing zero-weight samples in
